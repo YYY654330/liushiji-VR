@@ -38,7 +38,7 @@
 		},
 		{
 			"Name": "UnrealMCP",
-			"Enabled": true,
+			"Enabled": false,
 			"TargetAllowList": [
 				"Editor"
 			]
