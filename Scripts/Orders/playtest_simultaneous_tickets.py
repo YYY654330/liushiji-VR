@@ -32,7 +32,8 @@ def tick(delta):
             assert data["PendingPickupOrder1Id"]=="3" and data["PendingPickupOrder2Id"]=="2"
             assert data["widget1"]!=initial["widget1"] and data["widget2"]!=initial["widget2"]
             for n in [1,2]:
-                for item in ["SoyMilk","Pancake"]:assert 0<=int(data[f"Order{n}{item}Count"])<=4
+                counts=[int(data[f"Order{n}{item}Count"]) for item in ["SoyMilk","Pancake"]]
+                assert all(0<=count<=2 for count in counts) and 1<=sum(counts)<=2,(n,counts)
             m.call_method("DebugPickupLeft");m.call_method("DebugPickupRight")
             cleared=read();assert cleared["bTrayLocked"]==cleared["bRightTrayLocked"]=="False"
             for key in ["CurrentOrderId","RightOrderId","NextOrderId","Order1SoyMilkCount","Order1PancakeCount","Order2SoyMilkCount","Order2PancakeCount","widget1","widget2"]:

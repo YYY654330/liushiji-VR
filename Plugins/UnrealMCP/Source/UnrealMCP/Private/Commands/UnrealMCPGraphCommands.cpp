@@ -13,6 +13,8 @@
 #include "K2Node_FunctionEntry.h"
 #include "K2Node_IfThenElse.h"
 #include "K2Node_InputKey.h"
+#include "K2Node_DynamicCast.h"
+#include "K2Node_MacroInstance.h"
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -294,6 +296,43 @@ TSharedPtr<FJsonObject> FUnrealMCPGraphCommands::Handle(const TSharedPtr<FJsonOb
     if (!BP || !BP->GeneratedClass) { return GraphCommandError(TEXT("Blueprint not found or has no generated class")); }
     if (Action == TEXT("inspect")) { return Inspect(BP); }
     if (GEditor && GEditor->PlayWorld) { return GraphCommandError(TEXT("Stop PIE before authoring or isolated tests")); }
+    if (Action == TEXT("expose_widgets"))
+    {
+        UWidgetBlueprint* WidgetBP = Cast<UWidgetBlueprint>(BP);
+        const TArray<TSharedPtr<FJsonValue>>* Names = nullptr;
+        if (!WidgetBP || !WidgetBP->WidgetTree || !Params->TryGetArrayField(TEXT("widgets"), Names))
+        { return GraphCommandError(TEXT("Provide a widget blueprint and widget names")); }
+
+        TArray<UWidget*> Widgets;
+        for (const auto& Name : *Names)
+        {
+            UWidget* Widget = WidgetBP->WidgetTree->FindWidget(FName(*Name->AsString()));
+            if (!Widget) { return GraphCommandError(TEXT("Widget not found: ") + Name->AsString()); }
+            if (!Widget->bIsVariable) { Widgets.Add(Widget); }
+        }
+        TArray<FName> UnregisteredNames;
+        WidgetBP->WidgetTree->ForEachWidget([&](UWidget* Widget)
+        {
+            if (!WidgetBP->WidgetVariableNameToGuidMap.Contains(Widget->GetFName()))
+            { UnregisteredNames.Add(Widget->GetFName()); }
+        });
+        if (!Widgets.IsEmpty() || !UnregisteredNames.IsEmpty())
+        {
+            FScopedTransaction Transaction(NSLOCTEXT("UnrealMCP", "ExposeWidgets", "Expose widget variables"));
+            WidgetBP->Modify();
+            for (const FName& Name : UnregisteredNames)
+            { WidgetBP->OnVariableAdded(Name); }
+            for (UWidget* Widget : Widgets)
+            {
+                Widget->Modify();
+                Widget->bIsVariable = true;
+            }
+            FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WidgetBP);
+        }
+        auto R = MakeShared<FJsonObject>();
+        R->SetNumberField(TEXT("exposed"), Widgets.Num());
+        return R;
+    }
     if (Action == TEXT("save"))
     {
         if (!BP->IsUpToDate()) { return GraphCommandError(TEXT("Compile successfully before saving")); }
@@ -484,6 +523,23 @@ TSharedPtr<FJsonObject> FUnrealMCPGraphCommands::Handle(const TSharedPtr<FJsonOb
                 Node = Variable;
             }
             else if (Type == TEXT("branch")) { Node = NewObject<UK2Node_IfThenElse>(Graph, NAME_None, RF_Transactional); }
+            else if (Type == TEXT("for_each"))
+            {
+                UBlueprint* Macros = LoadObject<UBlueprint>(nullptr, TEXT("/Engine/EditorBlueprintResources/StandardMacros.StandardMacros"));
+                UEdGraph* Macro = Macros ? GraphNamed(Macros, TEXT("ForEachLoop")) : nullptr;
+                if (!Macro) { return GraphCommandError(TEXT("Standard ForEachLoop graph not found")); }
+                auto Loop = NewObject<UK2Node_MacroInstance>(Graph, NAME_None, RF_Transactional);
+                Loop->SetMacroGraph(Macro);
+                Node = Loop;
+            }
+            else if (Type == TEXT("cast"))
+            {
+                auto CastNode = NewObject<UK2Node_DynamicCast>(Graph, NAME_None, RF_Transactional);
+                CastNode->TargetType = LoadObject<UClass>(nullptr, *Op->GetStringField(TEXT("class")));
+                if (!CastNode->TargetType) { return GraphCommandError(TEXT("Cast target class not found")); }
+                CastNode->SetPurity(false);
+                Node = CastNode;
+            }
             else if (Type == TEXT("enum_equal")) { Node = NewObject<UK2Node_EnumEquality>(Graph, NAME_None, RF_Transactional); }
             else if (Type == TEXT("create_widget"))
             {

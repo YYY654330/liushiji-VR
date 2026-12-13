@@ -29,7 +29,7 @@ def snapshot():
         display=manager.get_editor_property(f"Ticket{n}Display")
         data[f"live_progress{n}"]=display.get_material_instance().get_scalar_parameter_value("DissolveProgress")
         data[f"display_visible{n}"]=display.is_visible()
-    particles=unreal.GameplayStatics.get_all_actors_of_class(world,unreal.load_class(None,"/Game/Liushiji/Orders/BP_OrderPaperParticles.BP_OrderPaperParticles_C"))
+    particles=unreal.GameplayStatics.get_all_actors_of_class(world,unreal.load_class(None,"/Game/Liushiji/Orders/BP_OrderCoins.BP_OrderCoins_C"))
     data["particle_actors"]=len(particles)
     data["particle_instances"]=[a.get_component_by_class(unreal.InstancedStaticMeshComponent).get_instance_count() for a in particles]
     return data
@@ -39,7 +39,7 @@ assert trace["initial"]["CurrentOrderId"]=="1"
 manager.call_method("DebugDeliverLeft")
 immediate=snapshot()
 assert immediate["Ticket1Phase"]=="1" and immediate["Revenue"]=="5"
-assert immediate["particle_instances"]==[160]
+assert immediate["particle_instances"]==[48]
 assert immediate["CurrentOrderId"]=="1"
 trace["immediate"]=immediate
 report.write_text(json.dumps(trace,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -64,7 +64,8 @@ def collect(delta):
             assert s["widget1"]!=trace["initial"]["widget1"]
             assert s["bTrayLocked"]=="True" and s["PendingPickupOrder1Id"]=="1"
             before=s.copy()
-            manager.call_method("DebugDeliverLeft")
+            manager.call_method("TryDeliverTrayContents", args=(3,1,int(s["Order1SoyMilkCount"]),
+                                int(s["Order1PancakeCount"]),.9,False,False))
             assert snapshot()==before
             manager.call_method("ConfirmPickup",args=(3,1,True))
             assert snapshot()==before

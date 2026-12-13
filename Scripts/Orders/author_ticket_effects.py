@@ -1,4 +1,4 @@
-"""Blueprint-only dissolve, paper-particle burst, gap and new-ticket reveal."""
+"""Blueprint transitions for coins, burning orders and new-ticket reveal."""
 from graph_tools import Graph, Ref, request, BP, MATH, SYS
 
 ACTOR="/Script/Engine.Actor"
@@ -6,7 +6,8 @@ SCENE="/Script/Engine.SceneComponent"
 MID="/Script/Engine.MaterialInstanceDynamic"
 WIDGET="/Script/UMG.WidgetComponent"
 GAMEPLAY="/Script/Engine.GameplayStatics"
-DUST="/Game/Liushiji/Orders/BP_OrderPaperParticles"
+COINS="/Game/Liushiji/Orders/BP_OrderCoins"
+FLAMES="/Game/Liushiji/Orders/BP_OrderFlames"
 
 def graph(name, blueprint=BP):
     request({"blueprint":blueprint,"action":"edit","operations":[{"op":"clear_function","name":name}]})
@@ -21,13 +22,16 @@ def now(g):return g.pure("GetGameTimeInSeconds",SYS)
 def setter(g, variable, value, source):
     node=g.set(variable,value);g.chain(source,node);return node
 
-def progress(g,n,value,source):
+def progress(g,n,value,source,burning=0):
     # WidgetComponent may replace its MID while rebuilding its Slate window.
     # Resolve the live MID on every animation update rather than retaining a stale one.
     live=g.call("GetMaterialInstance",WIDGET);g.put(live,"self",g.get(f"Ticket{n}Display"))
     current=setter(g,f"Ticket{n}Material",Ref(live,"ReturnValue"),source)
     node=g.call("SetScalarParameterValue",MID,ParameterName="DissolveProgress",Value=value)
-    g.put(node,"self",g.get(f"Ticket{n}Material"));g.chain(current,node);return node
+    g.put(node,"self",g.get(f"Ticket{n}Material"));g.chain(current,node)
+    burn_mode=g.call("SetScalarParameterValue",MID,ParameterName="BurnMode",Value=burning)
+    g.put(burn_mode,"self",g.get(f"Ticket{n}Material"));g.chain(node,burn_mode)
+    return burn_mode
 
 def visibility(g,n,value,source):
     node=g.call("SetVisibility",SCENE,bNewVisibility=value,bPropagateToChildren=False)
@@ -78,7 +82,9 @@ def end(n):
     g.chain(no,yes2.node)
     show=visibility(g,n,True,yes2)
     idle=setter(g,f"Ticket{n}Phase",0,show);g.chain(no2,idle)
-    clear=g.call("K2_ClearTimer",SYS,FunctionName=f"TickTicketSwap{n}");g.chain(idle,clear)
+    arm=g.call(f"ArmOrderPatience{n}");g.chain(idle,arm)
+    clear=g.call("K2_ClearTimer",SYS,FunctionName=f"TickTicketSwap{n}");g.chain(arm,clear)
+    refresh=g.call("RefreshOrderHUD");g.chain(clear,refresh)
     submit(g)
 
 def tick(n):
@@ -88,9 +94,11 @@ def tick(n):
     gap,other=g.branch(g.pure("EqualEqual_Int64Int64",A=phase,B=2),other)
     appearing,_=g.branch(g.pure("EqualEqual_Int64Int64",A=phase,B=3),other)
     elapsed=g.pure("Subtract_DoubleDouble",A=now(g),B=g.get(f"Ticket{n}PhaseStartTime"))
-    out_time=g.pure("FMax",A=g.get("TicketDissolveDuration"),B=.01)
+    timed_out=g.get(f"bTicket{n}TimedOut")
+    out_time=g.pure("FMax",A=g.pure("SelectFloat",A=1.05,B=g.get("TicketDissolveDuration"),bPickA=timed_out),B=.01)
     fade=g.pure("FClamp",Value=g.pure("Divide_DoubleDouble",A=elapsed,B=out_time),Min=0,Max=1)
-    prev=progress(g,n,fade,out)
+    burn=g.pure("SelectFloat",A=1,B=0,bPickA=timed_out)
+    prev=progress(g,n,fade,out,burning=burn)
     done,_=g.branch(g.pure("GreaterEqual_DoubleDouble",A=elapsed,B=out_time),prev)
     clear_widget=g.call("SetWidget",WIDGET);g.put(clear_widget,"self",g.get(f"Ticket{n}Display"));g.chain(done,clear_widget)
     hidden=display_visibility(g,n,False,clear_widget)
@@ -114,12 +122,14 @@ def particles(n):
     location=Ref(position,"ReturnValue")
     location=g.pure("Add_VectorVector",A=location,B="(X=0,Y=-1,Z=-22)")
     transform=g.pure("MakeTransform",Location=location,Rotation="(Pitch=0,Yaw=0,Roll=0)",Scale="(X=1,Y=1,Z=1)")
-    spawn=g.call("BeginDeferredActorSpawnFromClass",GAMEPLAY,SpawnTransform=transform,CollisionHandlingOverride="AlwaysSpawn")
-    g.ops.append({"op":"pin_object","node":spawn,"pin":"ActorClass","value":DUST+".BP_OrderPaperParticles_C"})
-    g.chain(yes,spawn)
-    complete=g.call("FinishSpawningActor",GAMEPLAY,Actor=Ref(spawn,"ReturnValue"),SpawnTransform=transform)
-    g.chain(spawn,complete)
-    setter(g,f"Ticket{n}ParticleActor",Ref(complete,"ReturnValue"),complete)
+    fire,coins=g.branch(g.get(f"bTicket{n}TimedOut"),yes)
+    for source,asset in [(fire,FLAMES),(coins,COINS)]:
+        spawn=g.call("BeginDeferredActorSpawnFromClass",GAMEPLAY,SpawnTransform=transform,CollisionHandlingOverride="AlwaysSpawn")
+        g.ops.append({"op":"pin_object","node":spawn,"pin":"ActorClass","value":asset+"."+asset.rsplit("/",1)[-1]+"_C"})
+        g.chain(source,spawn)
+        complete=g.call("FinishSpawningActor",GAMEPLAY,Actor=Ref(spawn,"ReturnValue"),SpawnTransform=transform)
+        g.chain(spawn,complete)
+        setter(g,f"Ticket{n}ParticleActor",Ref(complete,"ReturnValue"),complete)
     submit(g)
     g=graph(f"StopTicketParticles{n}")
     yes,_=g.branch(g.pure("IsValid",SYS,Object=g.get(f"Ticket{n}ParticleActor")),g.name+"::entry")
@@ -127,17 +137,17 @@ def particles(n):
     setter(g,f"Ticket{n}ParticleActor","None",destroy)
     submit(g)
 
-def dust_blueprint():
-    g=graph("EventGraph",DUST)
+def particle_blueprint(asset):
+    g=graph("EventGraph",asset)
     begin=g.add("event",event="ReceiveBeginPlay")
     material=g.call("SetScalarParameterValueOnMaterials","/Script/Engine.MeshComponent",ParameterName="StartTime",ParameterValue=now(g))
-    g.put(material,"self",g.get("PaperParticles"));g.chain(begin,material)
-    life=g.call("SetLifeSpan",ACTOR,InLifespan=1.15);g.chain(material,life)
-    submit(g,DUST)
-    result=request({"blueprint":DUST,"action":"compile"});assert result["success"],result
-    result=request({"blueprint":DUST,"action":"save"});assert result["saved"],result
+    g.put(material,"self",g.get("Particles"));g.chain(begin,material)
+    life=g.call("SetLifeSpan",ACTOR,InLifespan=1.5);g.chain(material,life)
+    submit(g,asset)
+    result=request({"blueprint":asset,"action":"compile"});assert result["success"],result
+    result=request({"blueprint":asset,"action":"save"});assert result["saved"],result
 
 def build():
-    dust_blueprint()
+    for asset in [COINS,FLAMES]:particle_blueprint(asset)
     for n in [1,2]:
         particles(n);begin(n);finish(n);end(n);tick(n)
