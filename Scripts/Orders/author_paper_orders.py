@@ -57,14 +57,15 @@ def prepare():
             if name not in existing:
                 ops.append({"op":"variable","name":name,"type":"object","type_object":typ,"value":"None"})
         for name,typ,value in [(f"PendingPickupOrder{n}Id","int64","0"),(f"bOrder{n}PendingPickup","bool","false"),
-            (f"Ticket{n}Phase","int64","0"),(f"Ticket{n}PhaseStartTime","real","0")]:
+            (f"Ticket{n}Phase","int64","0"),(f"Ticket{n}PhaseStartTime","real","0"),
+            (f"Order{n}Deadline","real","0"),(f"bTicket{n}TimedOut","bool","false")]:
             if name not in existing:
                 desc={"op":"variable","name":name,"type":typ,"value":value}
                 if typ=="real":desc["subcategory"]="double"
                 ops.append(desc)
         for name,typ in [(f"Ticket{n}Backing","/Script/Engine.StaticMeshComponent"),(f"Ticket{n}Material","/Script/Engine.MaterialInstanceDynamic"),(f"Ticket{n}ParticleActor","/Script/Engine.Actor")]:
             if name not in existing:ops.append({"op":"variable","name":name,"type":"object","type_object":typ,"value":"None"})
-    for name,typ,value in [("bTicketAnimationsEnabled","bool","true"),("TicketDissolveDuration","real","0.65"),("TicketGapDuration","real","0.12"),("TicketRevealDuration","real","0.25")]:
+    for name,typ,value in [("bTicketAnimationsEnabled","bool","true"),("TicketDissolveDuration","real","0.65"),("TicketGapDuration","real","0.12"),("TicketRevealDuration","real","0.25"),("OrderPatienceSeconds","real","60")]:
         if name not in existing:
             desc={"op":"variable","name":name,"type":typ,"value":value}
             if typ=="real":desc["subcategory"]="double"
@@ -73,8 +74,8 @@ def prepare():
     for name in ["TryDeliverTrayContents","DeliverTrayOrder1","DeliverTrayOrder2"]:
         if name not in graphs:
             ops.append({"op":"create_function","name":name,"inputs":CONTENTS})
-    for name in ["ReplaceOrderTicket1","ReplaceOrderTicket2","ResolveTicketDisplays"]+[
-        prefix+str(n) for n in [1,2] for prefix in ["StartTicketSwap","TickTicketSwap","FinishTicketSwap","EndTicketAnimation","SpawnTicketParticles","StopTicketParticles"]]:
+    for name in ["ReplaceOrderTicket1","ReplaceOrderTicket2","ResolveTicketDisplays","UpdateOrderPatience"]+[
+        prefix+str(n) for n in [1,2] for prefix in ["StartTicketSwap","TickTicketSwap","FinishTicketSwap","EndTicketAnimation","SpawnTicketParticles","StopTicketParticles","ArmOrderPatience","CheckOrderPatience"]]:
         if name not in graphs:
             ops.append({"op":"create_function","name":name,"inputs":[]})
     if ops: edit(ops,"paper-prepare")
@@ -83,31 +84,73 @@ def prepare():
 def refill(side):
     f=fields(side)
     g=clear("Refill"+side+"Order")
+    n=f["num"]
     state=g.get(f["state"])
     allowed=g.pure("BooleanOR",A=g.enum_is(state,"NewEnumerator0"),B=g.enum_is(state,"NewEnumerator4"))
     prev,_=g.branch(allowed,g.name+"::entry")
+    # Weight the soy counts 2:2:1 to match the number of valid pancake counts.
+    # Drawing uniformly within the remaining range makes all five orders equally likely.
+    soy_roll=g.pure("RandomInteger64InRange",Min=0,Max=4)
+    soy_count=g.pure("Divide_Int64Int64",A=soy_roll,B=2)
+    stored_soy=g.get(f["soy"])
+    min_pancakes=g.pure("Subtract_Int64Int64",A=1,B=g.pure("SignOfInteger64",A=stored_soy))
+    max_pancakes=g.pure("Subtract_Int64Int64",A=2,B=stored_soy)
     for name,value in [
         (f["order"],g.get("NextOrderId")),
         ("NextOrderId",g.pure("Add_Int64Int64",A=g.get("NextOrderId"),B=1)),
-        (f["soy"],g.pure("RandomInteger64InRange",Min=0,Max=4)),
-        (f["pancake"],g.pure("RandomInteger64InRange",Min=0,Max=4)),
-        (f["tray"],f["num"]),(f["paid"],False),(f["locked"],g.get(f"bOrder{f['num']}PendingPickup")),(f["state"],"NewEnumerator2"),
+        (f["soy"],soy_count),
+        (f["pancake"],g.pure("RandomInteger64InRange",Min=min_pancakes,Max=max_pancakes)),
+        (f"Order{n}Deadline",0),(f"bTicket{n}TimedOut",False),
+        (f["tray"],n),(f["paid"],False),(f["locked"],g.get(f"bOrder{n}PendingPickup")),(f["state"],"NewEnumerator2"),
     ]:
         node=g.set(name,value);g.chain(prev,node);prev=node
-    replace=g.call("ReplaceOrderTicket"+str(f["num"]));g.chain(prev,replace)
-    g.report(f["label"]+"已生成新订单条，请按纸条数量制作。",replace)
+    replace=g.call(f"ReplaceOrderTicket{n}");g.chain(prev,replace)
+    idle,revealing=g.branch(g.pure("EqualEqual_Int64Int64",A=g.get(f"Ticket{n}Phase"),B=0),replace)
+    arm=g.call(f"ArmOrderPatience{n}");g.chain(idle,arm)
+    report=g.report(f["label"]+"已生成新订单条，请按纸条数量制作。",arm)
+    g.chain(revealing,report)
     g.submit()
 
 def ticket_text(g,side):
     f=fields(side)
-    ready=g.pure("SelectString",A="制作中·待清盘",B="制作中",bPickA=g.get(f"bOrder{f['num']}PendingPickup"))
-    status=g.pure("SelectString",A="已提交·消散中",B=ready,bPickA=g.enum_is(g.get(f["state"]),"NewEnumerator3"))
-    text=g.concat(f["label"]+"\n流水号 #",g.as_string(g.get(f["order"])))
-    for part in ["\n\n豆浆 × ",g.as_string(g.get(f["soy"])),"\n煎饼 × ",g.as_string(g.get(f["pancake"])),"\n\n",status]:
-        text=g.concat(text,part)
-    return g.pure("Conv_StringToText",TEXT,InString=text)
+    n=f["num"]
+    ready=g.pure("SelectString",A="制作中·待清盘",B="制作中",bPickA=g.get(f"bOrder{n}PendingPickup"))
+    outgoing=g.pure("SelectString",A="订单超时",B="已收款",bPickA=g.get(f"bTicket{n}TimedOut"))
+    active=g.enum_is(g.get(f["state"]),"NewEnumerator2")
+    status=g.pure("SelectString",A=ready,B=outgoing,bPickA=active)
+    deadline=g.get(f"Order{n}Deadline")
+    has_deadline=g.pure("Greater_DoubleDouble",A=deadline,B=0)
+    seconds_left=g.pure("FMax",A=0,B=g.pure("Subtract_DoubleDouble",A=deadline,B=g.pure("GetGameTimeInSeconds",SYS)))
+    duration=g.pure("FMax",A=1,B=g.get("OrderPatienceSeconds"))
+    remaining=g.pure("SelectFloat",A=seconds_left,B=duration,bPickA=has_deadline)
+    seconds=g.pure("FCeil64",A=remaining)
+    minutes=g.pure("Divide_Int64Int64",A=seconds,B=60)
+    sec_part=g.pure("Percent_Int64Int64",A=seconds,B=60)
+    def padded(value):
+        prefix=g.pure("SelectString",A="0",B="",bPickA=g.pure("Less_Int64Int64",A=value,B=10))
+        return g.concat(prefix,g.as_string(value))
+    timer=g.concat(g.concat(padded(minutes),":"),padded(sec_part))
+    timer_line=g.pure("SelectString",A=g.concat("剩余 ",timer),B="",bPickA=active)
+    order_number=g.as_string(g.get(f["order"]))
+    details="\n\n豆浆 × "
+    for part in [g.as_string(g.get(f["soy"])),"\n煎饼 × ",g.as_string(g.get(f["pancake"])),"\n\n",status]:
+        details=g.concat(details,part)
+
+    screen=g.concat(g.concat(f["label"]+"\n流水号 #",order_number),g.concat(g.concat("\n",timer_line),details))
+    paper=g.concat(g.concat(f["label"]+"   #",order_number),details)
+    urgent=g.pure("LessEqual_DoubleDouble",A=remaining,B=5)
+    ticking=g.pure("SelectInt",A=2,B=1,bPickA=urgent)
+    timeout=g.get(f"bTicket{n}TimedOut")
+    stopped=g.pure("SelectInt",A=3,B=0,bPickA=timeout)
+    mode=g.pure("SelectInt",A=ticking,B=stopped,bPickA=active)
+    clock=g.pure("SelectString",A="00:00",B=timer,bPickA=timeout)
+    def as_text(value):
+        return g.pure("Conv_StringToText",TEXT,InString=value)
+    return as_text(paper),as_text(screen),as_text(clock),mode
 
 def refresh():
+    ticket_snapshot=request({"blueprint":TICKET.split(".")[0],"action":"inspect"})
+    has_clock=any(graph["name"]=="SetCountdownClock" for graph in ticket_snapshot["graphs"])
     g=clear("RefreshOrderHUD")
     texts={side:ticket_text(g,side) for side in ["Left","Right"]}
     prev=g.name+"::entry"
@@ -116,19 +159,24 @@ def refresh():
     for side in ["Left","Right"]:
         f=fields(side); widget=g.get(f["widget"])
         yes,no=g.branch(g.pure("IsValid",SYS,Object=widget),prev)
-        node=g.set("LeftText",texts[side],TICKET);g.put(node,"self",widget);g.chain(yes,node)
-        branches.append((node,no))
+        paper,screen,clock,mode=texts[side]
+        node=g.set("LeftText",paper if has_clock else screen,TICKET);g.put(node,"self",widget);g.chain(yes,node)
         prev=node
+        if has_clock:
+            update=g.call("SetCountdownClock",TICKET,DisplayTime=clock,Mode=mode,PhaseOffset=(f["num"]-1)*.84)
+            g.put(update,"self",widget);g.chain(node,update)
+            prev=update
+        branches.append(no)
         if len(branches)>1:
             # Link previous invalid case to the current validity branch.
             current_branch=yes.node
-            g.chain(branches[-2][1],current_branch)
+            g.chain(branches[-2],current_branch)
     widget=g.get("OrderHUD")
     yes,no=g.branch(g.pure("IsValid",SYS,Object=widget),prev)
-    g.chain(branches[-1][1],yes.node)
+    g.chain(branches[-1],yes.node)
     prev=yes
     for side in ["Left","Right"]:
-        node=g.set(side+"Text",texts[side],b.HUD_CLASS);g.put(node,"self",widget);g.chain(prev,node);prev=node
+        node=g.set(side+"Text",texts[side][1],b.HUD_CLASS);g.put(node,"self",widget);g.chain(prev,node);prev=node
     revenue=g.concat("营业额：",g.as_string(g.get("Revenue")))
     revenue=g.concat(revenue," 元　已取餐：")
     revenue=g.concat(revenue,g.as_string(g.pure("Add_Int64Int64",A=g.get("LeftCompletedOrders"),B=g.get("RightCompletedOrders"))))
@@ -146,6 +194,8 @@ def create_widgets():
     g.ops.append({"op":"pin_object","node":create,"pin":"Class","value":b.HUD_CLASS})
     g.chain(prev,create)
     store=g.set("OrderHUD",Ref(create,"ReturnValue"));g.chain(create,store);prev=store
+    timer=g.call("K2_SetTimer",SYS,FunctionName="UpdateOrderPatience",Time=.1,bLooping=True,bMaxOncePerFrame=True)
+    g.chain(prev,timer);prev=timer
     world=g.pure("BooleanAND",A=g.pure("IsValid",SYS,Object=g.get("Ticket1Display")),B=g.pure("IsValid",SYS,Object=g.get("Ticket2Display")))
     yes,no=g.branch(world,prev)
     viewport=g.call("AddToViewport","/Script/UMG.UserWidget",ZOrder=10)
@@ -164,10 +214,12 @@ def resolve_displays():
         g.put(component,"self",actor)
         g.ops.append({"op":"pin_object","node":component,"pin":"ComponentClass","value":COMPONENT})
         node=g.set(f"Ticket{n}Display",Ref(component,"ReturnValue"));g.chain(yes,node)
+        redraw=g.call("SetRedrawTime",COMPONENT,InRedrawTime=1/30)
+        g.put(redraw,"self",g.get(f"Ticket{n}Display"));g.chain(node,redraw)
         material=g.call("SetMaterial","/Script/Engine.PrimitiveComponent",ElementIndex=0)
         g.put(material,"self",g.get(f"Ticket{n}Display"))
         g.ops.append({"op":"pin_object","node":material,"pin":"Material","value":DISSOLVE})
-        g.chain(node,material)
+        g.chain(redraw,material)
         mid=g.call("GetMaterialInstance",COMPONENT);g.put(mid,"self",g.get(f"Ticket{n}Display"))
         store=g.set(f"Ticket{n}Material",Ref(mid,"ReturnValue"));g.chain(material,store)
         backing=g.call("GetComponentByClass","/Script/Engine.Actor");g.put(backing,"self",actor)
@@ -200,13 +252,15 @@ def deliver_contents(side):
         (g.pure("Not_PreBool",A=g.get(f["locked"])),"餐盘已锁定，请等待取餐。"),
         (g.pure("EqualEqual_Int64Int64",A=g.get(f"Ticket{f['num']}Phase"),B=0),"订单条正在更换，请稍候。"),
     ]
-    prev=g.name+"::entry"
+    # Enforce the deadline even when submission arrives before the next display tick.
+    check_time=g.call(f"CheckOrderPatience{f['num']}");g.chain(g.name+"::entry",check_time)
+    prev=check_time
     for cond,msg in checks:prev=g.require(cond,prev,f["label"]+"："+msg)
     has_soy=g.pure("Greater_Int64Int64",A=g.get(f["soy"]),B=0)
     # No liquid checks for orders requesting zero cups.
     liquid_valid=g.pure("BooleanAND",A=g.pure("Not_PreBool",A=g.arg("bOverflow")),B=g.pure("BooleanAND",A=g.pure("GreaterEqual_DoubleDouble",A=g.arg("MinSoyMilkFillRatio"),B=.8),B=g.pure("LessEqual_DoubleDouble",A=g.arg("MinSoyMilkFillRatio"),B=1)))
     prev=g.require(g.pure("BooleanOR",A=g.pure("Not_PreBool",A=has_soy),B=liquid_valid),prev,f["label"]+"：豆浆液位不足、超量或溢出，请检查所有杯子。")
-    for name,value in [(f["state"],"NewEnumerator3"),(f["locked"],True),(f["paid"],True),
+    for name,value in [(f"bTicket{f['num']}TimedOut",False),(f["state"],"NewEnumerator3"),(f["locked"],True),(f["paid"],True),
         (f"PendingPickupOrder{f['num']}Id",g.get(f["order"])),(f"bOrder{f['num']}PendingPickup",True),
         ("Revenue",g.pure("Add_Int64Int64",A=g.get("Revenue"),B=g.get("OrderPrice")))]:
         node=g.set(name,value);g.chain(prev,node);prev=node
@@ -252,12 +306,30 @@ def legacy(side):
         node=g.call("TryDeliverTrayContents",OrderId=g.arg("OrderId"),TrayId=g.arg("TrayId"),SoyMilkCount=soy_count,PancakeCount=pancake_count,MinSoyMilkFillRatio=g.arg("FillRatio"),bOverflow=g.arg("bOverflow"),bHeld=g.arg("bHeld"));g.chain(source,node)
     g.report("餐品类型不符，当前只接受豆浆和煎饼。",invalid);g.submit()
 
+def debug_delivery(side):
+    f=fields(side)
+    slot=f["num"]
+    g=clear("DebugDeliver"+side)
+    enabled,_=g.branch(g.get("bDebugKeysEnabled"),g.name+"::entry")
+    idle=g.pure("EqualEqual_Int64Int64",A=g.get(f"Ticket{slot}Phase"),B=0)
+    active=g.enum_is(g.get(f["state"]),"NewEnumerator2")
+    ready=g.pure("BooleanAND",A=idle,B=active)
+    can_deliver,_=g.branch(ready,enabled)
+    pending,clear_tray=g.branch(g.get(f"bOrder{slot}PendingPickup"),can_deliver)
+    pickup=g.call("DebugPickup"+side)
+    g.chain(pending,pickup)
+    delivery=g.call("TryDeliverTrayContents",OrderId=g.get(f["order"]),TrayId=slot,
+        SoyMilkCount=g.get(f["soy"]),PancakeCount=g.get(f["pancake"]),
+        MinSoyMilkFillRatio=.9,bOverflow=False,bHeld=False)
+    g.chain(pickup,delivery)
+    g.chain(clear_tray,delivery)
+    g.submit()
+
+
 def debug():
     for side in ["Left","Right"]:
-        f=fields(side);g=clear("DebugDeliver"+side)
-        prev,_=g.branch(g.get("bDebugKeysEnabled"),g.name+"::entry")
-        node=g.call("TryDeliverTrayContents",OrderId=g.get(f["order"]),TrayId=f["num"],SoyMilkCount=g.get(f["soy"]),PancakeCount=g.get(f["pancake"]),MinSoyMilkFillRatio=.9,bOverflow=False,bHeld=False)
-        g.chain(prev,node);g.submit()
+        debug_delivery(side)
+        f=fields(side)
         g=clear("DebugPickup"+side)
         prev,_=g.branch(g.get("bDebugKeysEnabled"),g.name+"::entry")
         node=g.call("ConfirmPickup",OrderId=g.get(f"PendingPickupOrder{f['num']}Id"),TrayId=f["num"],bTrayCleared=True)
@@ -280,6 +352,8 @@ if __name__=="__main__":
     debug()
     import author_ticket_effects
     author_ticket_effects.build()
+    import author_order_patience
+    author_order_patience.build()
     compile_bp()
     snap=request({"blueprint":BP,"action":"inspect"})
     (ROOT/"tickets-after-manager.json").write_text(json.dumps(snap,ensure_ascii=False,indent=2),encoding="utf-8")
