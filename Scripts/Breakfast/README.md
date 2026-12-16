@@ -6,12 +6,13 @@
 
 按住 `E` 抓取，使用鼠标、`WASD` 和 `R/F` 移动。松开 `E` 放手。使用夹子和锅铲时，左键负责操作食物。
 
-1. 抓笼盖提钮，抬高超过 6 cm，移开后松手。大笼有五个包子，小笼有五个烧卖。把盖子放回笼口补货，开盖蒸汽有 3 秒冷却。
-2. 抓夹子，将夹头对准食物，按住左键。移到包子牛皮纸袋或烧卖纸盒上方，边缘亮起时先松左键。包子每袋 1–4 个，烧卖每盒 1–6 个。要装满一盒烧卖，夹完第一笼后合盖补货。放错或超量会退回原处。
-3. 要改数量，抓着夹子对准袋口或盒内，按住左键夹出一件，移到另一份同类包装或已开盖的同类蒸笼空位后松开。盘上包装被夹空时自动腾出位置。
-4. 煎饼仍按原操作制作和铲起。把铲上的熟饼移到煎饼台旁带店标的防油纸上方，亮边后单击左键，每份一张。裸饼不能直接上盘。
-5. 松开工具，按住 `E` 抓整份食品，移到餐盘对应空区上方约 3–8 cm 松手。包装成功上盘后原位自动补一个新包装。未放准会返回原位，盘上食物可以抓起换位。空包装不参与抓取。
-6. 黑米粥用粥勺舀取，移至碗口上方约 10 cm，单击左键倒粥。移开停流，重新对准后再单击续倒。每勺 150 mL，盛满两勺后碗沿变绿。满碗与豆浆杯直接抓取上盘。
+1. 空手将模拟手靠近冰箱竖把手，按一下 `E` 打开，等门完全打开后取料。上层 3 根生油条，中层 5 个生包子，下层 5 个生烧卖。再次抓把手关门，关到底时一次补满。放偏的原料会退回原位。
+2. 两笼初始为空。抓笼盖提钮，抬高超过 6 cm，移开后松手。拿蒸点夹，在冰箱里对准一件生料按住左键，移至已开盖的对应蒸笼上方松左键。大笼只收包子，小笼只收烧卖，每笼 5 个位置。合盖蒸 4 秒，提前开盖暂停，重新合盖续蒸。只蒸实际放入的生料，再次合盖不会增加数量。新补入一件生料会重新计满一批的蒸制时间，已熟的食物不受影响。开盖蒸汽有 3 秒冷却。
+3. 蒸熟后开盖，拿蒸点夹按住左键夹取，移到包子牛皮纸袋或烧卖纸盒上方，边缘亮起时先松左键。包子每袋 1–4 个，烧卖每盒 1–6 个。装满一盒烧卖需要再从冰箱补一批，重新蒸熟。放错或超量会退回原处。
+4. 要改数量，抓着夹子对准袋口或盒内，按住左键夹出一件，移到另一份同类包装或已开盖的同类蒸笼空位后松开。盘上包装被夹空时自动腾出位置。
+5. 煎饼仍按原操作制作和铲起。把铲上的熟饼移到煎饼台旁带店标的防油纸上方，亮边后单击左键，每份一张。裸饼不能直接上盘。
+6. 松开工具，按住 `E` 抓整份食品，移到餐盘对应空区上方约 3–8 cm 松手。包装成功上盘后原位自动补一个新包装。未放准会返回原位，盘上食物可以抓起换位。空包装不参与抓取。
+7. 黑米粥用粥勺舀取，移至碗口上方约 10 cm，单击左键倒粥。移开停流，重新对准后再单击续倒。每勺 150 mL，盛满两勺后碗沿变绿。满碗与豆浆杯直接抓取上盘。
 
 ## 餐盘和包装数据
 
@@ -31,17 +32,59 @@
 
 蓝图在 BeginPlay 配置各类包装的网格、材质和碰撞。AAA 使用一台煎饼机，纸套自动找场景中的第一台 `BP_PancakeGriddle`。其他地图若要使用，需要放置对应包装及底座，并检查旧餐盘实例的标签和位置覆盖。仅用餐盘旧标签会导致煎饼绕过打包步骤。
 
+## 炸油条
+
+先打开冰箱。在 `AAA` 的 `BP_Fryer` 旁按住 `E` 拿起右边绿色手柄的长夹。用夹头对准冰箱上层的生油条中段，按住左键，移动到有红色把手的炸篮里。油面出现两条绿色提示线后松开左键。松开 `E` 会把夹子放回支架。
+
+面坯在锅内自动膨胀、浮起和上色。状态牌变绿并显示“金黄 · 可夹取”时，按住左键夹起中段，移到任一餐盘大格上方约 3–10 cm 松开左键。熟油条会带一张防油纸落盘，旁边可以放豆浆或配餐。无需沥油。一次炸一根，上盘后炸篮清空，下一根仍从冰箱取。
+
+未放进炸篮的面坯会回到冰箱。未熟不能夹起。熟油条没有放准或目标格已有其他食物时会回篮，重新进入金黄期。油条炸焦后提示牌变红，夹出后松开左键就能清掉焦条、开始下一锅。
+
+## 冰箱和模型
+
+`Breakfast_IngredientFridge` 是场景中的交互冰箱，蓝图为 `BP_IngredientFridge`。柜身使用场景里的 `Fit_Cold`，移位时要一起移动。原静态门 `Fit_ColdDoor` 已隐藏，旧灰盒 `Back_Cold_Storage` 关闭了碰撞。新门的 `HandleDock` 使用 `BP_ColdHandle`。修改每笼蒸制时间可调 `BP_Steamer.SteamSeconds`。
+
+六个网格直接引用 `/Game/Art_Assets/food` 下的生熟资产。食物逻辑点和显示网格分开，避免包子模型原点偏离影响夹取。蒸笼在 `Piece0–4` 下分别放置 `Raw0–4` 与 `Hot0–4`。夹子查看 `Carried → Morsel`，包装查看 `Item0–5 → Packed0–5`，炸锅查看 `Stick → RawStick / CookedStick`。原始资产保持不变。
+
+工作区在 `BP_Fryer → BasketFrame → YoutiaoKitchen`。移动整台炸锅时会一起移动。资产在 `/Game/Liushiji/Breakfast/Youtiao`，按 AAA 内炸锅的 1.41 倍缩放校准。
+
+| BP_YoutiaoStation 参数 | 默认秒数 | 作用 |
+| --- | ---: | --- |
+| CookSeconds | 5.8 | 从入锅到金黄 |
+| GoldenSeconds | 6.5 | 金黄状态的保持时间 |
+| CharSeconds | 3.0 | 逐渐变深至完全炸焦 |
+
+`FryState` 为 0 等待、1 油炸、2 可夹取、3 炸焦。`BP_FryTongs` 在开局时由工作区生成，关卡里无需额外摆一把。`BP_YoutiaoServing` 记录 `FoodType = Food.Youtiao` 和 `CurrentCount = 1`。本功能到上盘为止，未新增点单或结算规则。
+
+在编辑器 Cmd 中执行以下命令可按默认时间参数测试两锅，包含夹取、错放、火候、占位保护、配豆浆和炸焦清理。测试时请让脚本控制桌面模拟手，豆浆通过 AddLiquid 预先加满。输出在 `Saved/BreakfastChecks/Youtiao`。
+
+```text
+py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_youtiao.py"
+```
+
+## 锅铲与粥勺
+
+`Griddle_Spreader2` 使用 `BP_PancakeSpatula`。显示网格在 `SpatulaVisual`，铲刃接触点为 `BladeTip`，蘸酱显示为 `SauceOnBlade`，起锅后的饼由 `CarriedPancake` 托住。摊浆、蘸酱、刷酱和起锅都使用铲刃位置。
+
+`Breakfast_Ladle` 使用 `BP_CongeeLadle`。显示网格在 `LadleVisual`，舀粥判定读取 `BowlMouth`，选碗、倾倒中途对准检查和液柱起点读取 `PourLip`。移动时让勺口接近粥面，倒粥时将勺边对准碗中心。煎饼用的面浆勺仍由 `BP_BatterLadle` 管理。
+
+两件工具的根组件 `StaticMesh` 使用隐藏的简单碰撞网格，分别为 `SM_SpatulaGrip` 和 `SM_CongeeLadleGrip`。调整外观时选择对应的显示组件。改尺寸后需同步核对 `GrabComponent`、工具接触点及碰撞范围。
+
 ## 编辑器复测
 
 打开 AAA，退出运行模式，在编辑器底部 Cmd 中选择执行一行，等待 PIE 自动结束后再测下一项。项目迁移后请替换路径。
 
 ```text
+py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" tools
+py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" stock
 py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" buns
 py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" box
 py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" combo
 py "F:/Unreal Projects/LiuShiJI/Scripts/Breakfast/verify_breakfast.py" cycles
 ```
 
+- `tools` 检查两件工具的网格、接触点、E 键抓放、煎饼制作与包装、粥勺取粥、偏移停流、续倒和两碗粥上盘。
+- `stock` 检查开关门、关门补货、错笼退回、合盖不增量、提前开盖暂停、两类生熟网格、夹取、包装和上盘。
 - `buns` 检查错放、装满、退回、E 键整袋抓取、两只包子加豆浆、换位。
 - `box` 检查满盒、分盒、已占落点保护、三个烧卖加黑米粥、夹空腾位。
 - `combo` 从倒浆开始制作并包装煎饼，再放一袋两个包子和一杯豆浆。省略参数时执行这一组。
