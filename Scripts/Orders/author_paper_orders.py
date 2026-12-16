@@ -10,6 +10,7 @@ COMPONENT = "/Script/UMG.WidgetComponent"
 DISSOLVE = "/Game/Liushiji/Orders/M_OrderTicketDissolve.M_OrderTicketDissolve"
 MATH, STR, TEXT, SYS = b.MATH, b.STR, b.TEXT, b.SYS
 Graph, Ref = b.Graph, b.Ref
+MENU = [("SoyMilk", "豆浆"), ("Pancake", "煎饼"), ("Bun", "包子"), ("Shaomai", "烧卖"), ("Congee", "黑米粥")]
 ROOT = Path(__file__).resolve().parents[2] / "Saved/Tests/Orders"
 ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -43,13 +44,17 @@ CONTENTS = [
     {"name":"MinSoyMilkFillRatio","type":"real","subcategory":"double"},
     {"name":"bOverflow","type":"bool"}, {"name":"bHeld","type":"bool"},
 ]
+EXTRA_MENU = MENU[2:]
+BREAKFAST_CONTENTS = CONTENTS + [
+    {"name": product+"Count", "type": "int64"} for product, _ in EXTRA_MENU
+]
 
 def prepare():
     snapshot=request({"blueprint":BP,"action":"inspect"})
     existing={v["name"] for v in snapshot["variables"]}
     ops=[]
     for n in [1,2]:
-        for product in ["SoyMilk","Pancake"]:
+        for product, _ in MENU:
             name=f"Order{n}{product}Count"
             if name not in existing:
                 ops.append({"op":"variable","name":name,"type":"int64","value":"0"})
@@ -58,7 +63,8 @@ def prepare():
                 ops.append({"op":"variable","name":name,"type":"object","type_object":typ,"value":"None"})
         for name,typ,value in [(f"PendingPickupOrder{n}Id","int64","0"),(f"bOrder{n}PendingPickup","bool","false"),
             (f"Ticket{n}Phase","int64","0"),(f"Ticket{n}PhaseStartTime","real","0"),
-            (f"Order{n}Deadline","real","0"),(f"bTicket{n}TimedOut","bool","false")]:
+            (f"Order{n}Deadline","real","0"),(f"bTicket{n}TimedOut","bool","false"),
+            (f"bTicket{n}RejectedSubmission","bool","false")]:
             if name not in existing:
                 desc={"op":"variable","name":name,"type":typ,"value":value}
                 if typ=="real":desc["subcategory"]="double"
@@ -71,6 +77,11 @@ def prepare():
             if typ=="real":desc["subcategory"]="double"
             ops.append(desc)
     graphs={g["name"] for g in snapshot["graphs"]}
+    for name in ("MenuFirstItem", "MenuSecondRank"):
+        if name not in existing:
+            ops.append({"op":"variable","name":name,"type":"int","value":"0"})
+    if "TryDeliverBreakfastTray" not in graphs:
+        ops.append({"op":"create_function","name":"TryDeliverBreakfastTray","inputs":BREAKFAST_CONTENTS})
     for name in ["TryDeliverTrayContents","DeliverTrayOrder1","DeliverTrayOrder2"]:
         if name not in graphs:
             ops.append({"op":"create_function","name":name,"inputs":CONTENTS})
@@ -88,19 +99,28 @@ def refill(side):
     state=g.get(f["state"])
     allowed=g.pure("BooleanOR",A=g.enum_is(state,"NewEnumerator0"),B=g.enum_is(state,"NewEnumerator4"))
     prev,_=g.branch(allowed,g.name+"::entry")
-    # Weight the soy counts 2:2:1 to match the number of valid pancake counts.
-    # Drawing uniformly within the remaining range makes all five orders equally likely.
-    soy_roll=g.pure("RandomInteger64InRange",Min=0,Max=4)
-    soy_count=g.pure("Divide_Int64Int64",A=soy_roll,B=2)
-    stored_soy=g.get(f["soy"])
-    min_pancakes=g.pure("Subtract_Int64Int64",A=1,B=g.pure("SignOfInteger64",A=stored_soy))
-    max_pancakes=g.pure("Subtract_Int64Int64",A=2,B=stored_soy)
+    first=g.get("MenuFirstItem")
+    rank=g.get("MenuSecondRank")
+    offset=g.pure("SelectInt",A=1,B=0,bPickA=g.pure("GreaterEqual_IntInt",A=rank,B=first))
+    other=g.pure("Add_IntInt",A=rank,B=offset)
+    # Two pancakes or two porridge bowls cannot share their dedicated serving slot.
+    duplicate=g.pure("BooleanAND",A=g.pure("EqualEqual_IntInt",A=rank,B=-2),
+        B=g.pure("BooleanAND",A=g.pure("NotEqual_IntInt",A=first,B=1),B=g.pure("NotEqual_IntInt",A=first,B=4)))
+    second=g.pure("SelectInt",A=first,B=other,bPickA=duplicate)
+    counts=[]
+    for index,(product,_) in enumerate(MENU):
+        first_match=g.pure("EqualEqual_IntInt",A=first,B=index)
+        second_match=g.pure("EqualEqual_IntInt",A=second,B=index)
+        count=g.pure("Add_IntInt",A=g.pure("SelectInt",A=1,B=0,bPickA=first_match),
+            B=g.pure("SelectInt",A=1,B=0,bPickA=second_match))
+        counts.append((f"Order{n}{product}Count",g.pure("Conv_IntToInt64",InInt=count)))
     for name,value in [
         (f["order"],g.get("NextOrderId")),
         ("NextOrderId",g.pure("Add_Int64Int64",A=g.get("NextOrderId"),B=1)),
-        (f["soy"],soy_count),
-        (f["pancake"],g.pure("RandomInteger64InRange",Min=min_pancakes,Max=max_pancakes)),
-        (f"Order{n}Deadline",0),(f"bTicket{n}TimedOut",False),
+        ("MenuFirstItem",g.pure("RandomIntegerInRange",Min=0,Max=4)),
+        ("MenuSecondRank",g.pure("RandomIntegerInRange",Min=-2,Max=3)),
+        *counts,
+        (f"Order{n}Deadline",0),(f"bTicket{n}TimedOut",False),(f"bTicket{n}RejectedSubmission",False),
         (f["tray"],n),(f["paid"],False),(f["locked"],g.get(f"bOrder{n}PendingPickup")),(f["state"],"NewEnumerator2"),
     ]:
         node=g.set(name,value);g.chain(prev,node);prev=node
@@ -116,6 +136,7 @@ def ticket_text(g,side):
     n=f["num"]
     ready=g.pure("SelectString",A="制作中·待清盘",B="制作中",bPickA=g.get(f"bOrder{n}PendingPickup"))
     outgoing=g.pure("SelectString",A="订单超时",B="已收款",bPickA=g.get(f"bTicket{n}TimedOut"))
+    outgoing=g.pure("SelectString",A="提交错误",B=outgoing,bPickA=g.get(f"bTicket{n}RejectedSubmission"))
     active=g.enum_is(g.get(f["state"]),"NewEnumerator2")
     status=g.pure("SelectString",A=ready,B=outgoing,bPickA=active)
     deadline=g.get(f"Order{n}Deadline")
@@ -132,9 +153,13 @@ def ticket_text(g,side):
     timer=g.concat(g.concat(padded(minutes),":"),padded(sec_part))
     timer_line=g.pure("SelectString",A=g.concat("剩余 ",timer),B="",bPickA=active)
     order_number=g.as_string(g.get(f["order"]))
-    details="\n\n豆浆 × "
-    for part in [g.as_string(g.get(f["soy"])),"\n煎饼 × ",g.as_string(g.get(f["pancake"])),"\n\n",status]:
-        details=g.concat(details,part)
+    details="\n"
+    for product,label in MENU:
+        count=g.get(f"Order{n}{product}Count")
+        line=g.concat("\n"+label+" × ",g.as_string(count))
+        details=g.concat(details,g.pure("SelectString",A=line,B="",
+            bPickA=g.pure("Greater_Int64Int64",A=count,B=0)))
+    details=g.concat(g.concat(details,"\n\n"),status)
 
     screen=g.concat(g.concat(f["label"]+"\n流水号 #",order_number),g.concat(g.concat("\n",timer_line),details))
     paper=g.concat(g.concat(f["label"]+"   #",order_number),details)
@@ -288,9 +313,17 @@ def pickup(side):
 
 def dispatch():
     g=clear("TryDeliverTrayContents")
+    legacy=g.call("TryDeliverBreakfastTray",**{i["name"]:g.arg(i["name"]) for i in CONTENTS})
+    g.chain(g.name+"::entry",legacy)
+    g.submit()
+
+    g=clear("TryDeliverBreakfastTray")
     one,other=g.branch(g.pure("EqualEqual_Int64Int64",A=g.arg("TrayId"),B=1),g.name+"::entry")
     two,invalid=g.branch(g.pure("EqualEqual_Int64Int64",A=g.arg("TrayId"),B=2),other)
     for n,prev in [(1,one),(2,two)]:
+        for product,label in EXTRA_MENU:
+            matches=g.pure("EqualEqual_Int64Int64",A=g.arg(product+"Count"),B=g.get(f"Order{n}{product}Count"))
+            prev=g.require(matches,prev,f"{n}号盘{label}数量与订单不符。")
         node=g.call("DeliverTrayOrder"+str(n),**{i["name"]:g.arg(i["name"]) for i in CONTENTS});g.chain(prev,node)
     g.report("无效盘号，请使用订单1或订单2对应的餐盘。",invalid)
     g.submit()
@@ -318,8 +351,8 @@ def debug_delivery(side):
     pending,clear_tray=g.branch(g.get(f"bOrder{slot}PendingPickup"),can_deliver)
     pickup=g.call("DebugPickup"+side)
     g.chain(pending,pickup)
-    delivery=g.call("TryDeliverTrayContents",OrderId=g.get(f["order"]),TrayId=slot,
-        SoyMilkCount=g.get(f["soy"]),PancakeCount=g.get(f["pancake"]),
+    delivery=g.call("TryDeliverBreakfastTray",OrderId=g.get(f["order"]),TrayId=slot,
+        **{product+"Count":g.get(f"Order{slot}{product}Count") for product,_ in MENU},
         MinSoyMilkFillRatio=.9,bOverflow=False,bHeld=False)
     g.chain(pickup,delivery)
     g.chain(clear_tray,delivery)

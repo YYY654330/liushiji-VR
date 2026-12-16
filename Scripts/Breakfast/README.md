@@ -1,6 +1,6 @@
 # 留食记 · 早餐打包和上盘
 
-在 `/Game/Wu/AAA` 中运行。包装、蒸点、粥和工具在 `/Game/Liushiji/Breakfast`。本次做到实物上盘，不提交订单。
+在 `/Game/Wu/AAA` 中运行。包装、蒸点、粥和工具在 `/Game/Liushiji/Breakfast`。煎饼、包子、烧卖、豆浆和黑米粥可在上盘后按确认铃提交。油条可上盘。
 
 ## 桌面操作
 
@@ -18,11 +18,11 @@
 
 | 区域 | BP_ServingTray 组件 | 可放的食品 |
 | --- | --- | --- |
-| 大格 | ServingSlotLeft | 纸套煎饼、包子袋、烧卖盒 |
+| 大格 | ServingSlotLeft | 纸套煎饼、包子袋、烧卖盒、油条 |
 | 圆圈 | ServingSlotRight | 豆浆、满碗黑米粥 |
 | 小格 | ServingSlotSide | 包子袋、烧卖盒、豆浆 |
 
-每格吸附一个实体。后续对接订单时，在餐盘各个 `ServingSlot` 下读取包装根组件的 Owner。对 `BP_FoodContainer` 读取 `FoodType` 和 `CurrentCount`，按种类累加实际个数。例如，两只包子共占一个位置，数量为 2。煎饼纸套的吸附标签为 `Food.WrappedPancake`，内容仍记作 `Food.Pancake`。豆浆和粥仍按原有各自的蓝图处理。此处仅提供数据，不改变现有订单判定。
+每格吸附一个实体。验单时，包装按 `CurrentCount` 累加实际个数。例如，两只包子共占一个位置，数量为 2。煎饼纸套的吸附标签为 `Food.WrappedPancake`，内容仍记作 `Food.Pancake`。豆浆和粥按杯与满碗计数。
 
 | 子蓝图 | Kind | FoodType | MaxCount |
 | --- | --- | --- | --- |

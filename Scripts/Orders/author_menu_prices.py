@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import graph_tools as b
 from graph_tools import Graph, Ref, request, STR
 
+PRICES = {"SoyMilk": 3, "Pancake": 8, "Bun": 3, "Shaomai": 3, "Congee": 5}
 
 def snapshot():
     return request({"blueprint": b.BP, "action": "inspect"})
@@ -38,9 +39,10 @@ def prepare():
     snap = snapshot()
     have = {v["name"] for v in snap["variables"]}
     operations = []
-    for name, value in [("SoyMilkPrice", "3"), ("PancakePrice", "8")]:
+    for product, value in PRICES.items():
+        name = product + "Price"
         if name not in have:
-            operations.append({"op": "variable", "name": name, "type": "int64", "value": value})
+            operations.append({"op": "variable", "name": name, "type": "int64", "value": str(value)})
     if "DishMenu" not in have:
         operations.append({"op": "variable", "name": "DishMenu", "type": "object",
                            "type_object": "/Script/Engine.DataTable", "value": "None"})
@@ -54,10 +56,13 @@ def prepare():
 
 
 def order_value(g, slot):
-    """豆浆数×单价 + 煎饼数×单价。"""
-    soy = g.pure("Multiply_Int64Int64", A=g.get("Order%dSoyMilkCount" % slot), B=g.get("SoyMilkPrice"))
-    pancake = g.pure("Multiply_Int64Int64", A=g.get("Order%dPancakeCount" % slot), B=g.get("PancakePrice"))
-    return g.pure("Add_Int64Int64", A=soy, B=pancake)
+    """Sum the line totals for all five menu items."""
+    total = 0
+    for product in PRICES:
+        subtotal = g.pure("Multiply_Int64Int64", A=g.get(f"Order{slot}{product}Count"),
+                          B=g.get(product+"Price"))
+        total = g.pure("Add_Int64Int64", A=total, B=subtotal)
+    return total
 
 
 def patch_settlement():
@@ -70,13 +75,20 @@ def patch_settlement():
         target = next(node for node in nodes if node.get("title") == "Set Revenue")
         pin = next(p for p in target["pins"] if p["name"] == "Revenue")
         source = pin["links"][0]["node"] if pin.get("links") else None
-        upstream_titles = []
-        if source:
-            for input_pin in ("A", "B"):
-                found = next((p for p in by_id[source].get("pins", []) if p["name"] == input_pin), None)
-                if found and found.get("links"):
-                    upstream_titles.append(by_id[found["links"][0]["node"]].get("title"))
-        if "Get Revenue" in upstream_titles and "Get OrderPrice" not in upstream_titles:
+        upstream_variables = set()
+        remaining = [source] if source else []
+        seen = set()
+        while remaining:
+            node_id = remaining.pop()
+            if node_id in seen:
+                continue
+            seen.add(node_id)
+            node = by_id[node_id]
+            if node["class"] == "K2Node_VariableGet":
+                upstream_variables.update(pin["name"] for pin in node["pins"] if pin["direction"] == "out")
+            remaining.extend(link["node"] for pin in node["pins"] if pin["direction"] == "in"
+                             for link in pin["links"])
+        if {"Revenue", *(product+"Price" for product in PRICES)} <= upstream_variables:
             print(json.dumps({"skip": "DeliverTrayOrder%d already accumulates" % slot}), flush=True)
             continue
         source_title = by_id[source].get("title") if source else None

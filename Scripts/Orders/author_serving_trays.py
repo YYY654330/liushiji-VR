@@ -9,10 +9,16 @@ TRAY = "/Game/Liushiji/Blueprints/BP_ServingTray.BP_ServingTray_C"
 PLACEABLE = "/Game/Liushiji/Blueprints/BP_TrayPlaceable.BP_TrayPlaceable_C"
 CUP = "/Game/XRFramework/Blueprints/BP_GrabbableCup.BP_GrabbableCup_C"
 GRAB = "/Game/XRFramework/Blueprints/BP_GrabComponent.BP_GrabComponent_C"
+BREAKFAST = "/Game/Liushiji/Breakfast"
+CONTAINER = f"{BREAKFAST}/BP_FoodContainer.BP_FoodContainer_C"
+BOWL = f"{BREAKFAST}/BP_CongeeBowl.BP_CongeeBowl_C"
 MEASUREMENTS = {
     "ScannedItems": ("int64", 0),
     "ScannedSoyMilk": ("int64", 0),
     "ScannedPancakes": ("int64", 0),
+    "ScannedBuns": ("int64", 0),
+    "ScannedShaomai": ("int64", 0),
+    "ScannedCongee": ("int64", 0),
     "ScannedMinFill": ("real", 1),
     "bScannedUnknown": ("bool", False),
     "bScannedUnsettled": ("bool", False),
@@ -32,6 +38,9 @@ def prepare():
     existing_variables = {v["name"] for v in before["variables"]}
     graphs = {g["name"] for g in before["graphs"]}
     variables = dict(MEASUREMENTS, bUsePhysicalServingTrays=("bool", False), NextTrayPickupCheck=("real", 0))
+    for n in (1, 2):
+        variables[f"Tray{n}PickupReadyTime"] = ("real", 0)
+        variables[f"Tray{n}SubmittedOrderId"] = ("int64", 0)
     ops = []
     for name, (kind, value) in variables.items():
         if name not in existing_variables:
@@ -45,13 +54,19 @@ def prepare():
             ops.append(dict(op="variable", name=name, type="object", type_object=TRAY, value="None"))
     tray = dict(name="Tray", type="object", type_object=TRAY)
     item = dict(name="Item", type="object", type_object=ACTOR)
+    offset = dict(name="RecoveryOffset", type="struct", type_object="/Script/CoreUObject.Vector")
     functions = {
         "ScanServingTray": [tray], "ScanServingTrayItem": [tray, item],
+        "ClearSubmittedTray": [tray, offset], "ClearSubmittedTrayItem": [tray, item, offset],
+        "MoveClearedTrayItem": [item, dict(name="Destination", type="struct", type_object="/Script/CoreUObject.Vector"),
+                               dict(name="bResumePhysics", type="bool")],
         "SubmitServingTray1": [], "SubmitServingTray2": [],
         "ConfirmEmptyTray1": [dict(name="ReportBlocked", type="bool")],
         "ConfirmEmptyTray2": [dict(name="ReportBlocked", type="bool")],
         "UpdateServingTrayPickup": [],
     }
+    for n in (1, 2):
+        functions[f"RejectSubmittedOrder{n}"] = [dict(name="OrderId", type="int64")]
     for name, inputs in functions.items():
         if name not in graphs:
             ops.append(dict(op="create_function", name=name, inputs=inputs))
@@ -108,8 +123,8 @@ class TrayGraph(Graph):
         print(f"{self.name}: {len(self.ops)} graph operations", flush=True)
 
 
-def scan_item():
-    g = TrayGraph("ScanServingTrayItem")
+def tray_candidate(g):
+    """Use the same physical scope for submission, pickup checks and cleanup."""
     actor, tray = g.arg("Item"), g.arg("Tray")
     origin = g.pure("K2_GetActorLocation", ACTOR, self=actor)
     transform = g.pure("GetTransform", ACTOR, self=tray)
@@ -120,26 +135,37 @@ def scan_item():
     # Include a held or moving prop over the tray, then reject it as unsettled.
     inside_z = g.both(g.pure("GreaterEqual_DoubleDouble", A=Ref(axes, "Z"), B=1),
                       g.pure("LessEqual_DoubleDouble", A=Ref(axes, "Z"), B=16))
-    nearby, _ = g.branch(g.both(g.both(inside_x, inside_y), inside_z), g.name + "::entry")
+    parent = g.pure("GetAttachParentActor", ACTOR, self=actor)
+    on_tray = g.pure("EqualEqual_ObjectObject", A=parent, B=tray)
+    nearby, _ = g.branch(g.either(on_tray, g.both(g.both(inside_x, inside_y), inside_z)), g.name + "::entry")
 
     grab, placeable, body = (g.component(actor, cls) for cls in (GRAB, PLACEABLE, PRIMITIVE))
     has_body, _ = g.branch(g.valid(body), nearby)
     physics = g.pure("IsSimulatingPhysics", "/Script/Engine.SceneComponent", self=body)
     candidate, _ = g.branch(g.either(g.either(g.valid(grab), g.valid(placeable)), physics), has_body)
+    return candidate, grab, placeable, body, on_tray, physics
+
+
+def scan_item():
+    g = TrayGraph("ScanServingTrayItem")
+    actor, tray = g.arg("Item"), g.arg("Tray")
+    candidate, grab, placeable, body, on_tray, _ = tray_candidate(g)
     counted = g.increment(candidate, "ScannedItems")
 
     has_grab, no_grab = g.branch(g.valid(grab), counted)
     held, released = g.branch(g.get_from(grab, GRAB, "bIsHeld"), has_grab)
     g.assign(held, "bScannedUnsettled", True)
+    attached, loose = g.branch(on_tray, released)
+    g.chain(no_grab, attached.node)
     resting = g.call("IsItemPlaced", TRAY, self=tray, ItemBody=body)
-    g.chain(released, resting)
-    g.chain(no_grab, resting)
+    g.chain(loose, resting)
     settled, unsettled = g.branch(Ref(resting, "Placed"), resting)
     g.assign(unsettled, "bScannedUnsettled", True)
 
     cup_cast = g.add("cast", **{"class": CUP})
     g.put(cup_cast, "Object", actor)
     g.chain(settled, cup_cast)
+    g.chain(attached, cup_cast)
     cup = Ref(cup_cast, "AsBP Grabbable Cup")
     read_fill = g.call("GetFillFraction", CUP, self=cup)
     g.chain(cup_cast, read_fill)
@@ -149,7 +175,30 @@ def scan_item():
     above_capacity = g.pure("Greater_DoubleDouble", A=g.get_from(cup, CUP, "FillAmountMl"), B=250)
     g.assign(fill_saved, "bScannedOverflow", g.either(g.get("bScannedOverflow"), above_capacity))
 
-    has_food_tag, no_food_tag = g.branch(g.valid(placeable), Ref(cup_cast, "CastFailed"))
+    unchecked = Ref(cup_cast, "CastFailed")
+    for blueprint, cast_pin, field in (
+        ("BP_PancakeBag", "AsBP Pancake Bag", "ScannedPancakes"),
+        ("BP_BunBag", "AsBP Bun Bag", "ScannedBuns"),
+        ("BP_ShaomaiBox", "AsBP Shaomai Box", "ScannedShaomai"),
+    ):
+        pack = g.add("cast", **{"class": f"{BREAKFAST}/{blueprint}.{blueprint}_C"})
+        g.put(pack, "Object", actor)
+        g.chain(unchecked, pack)
+        count = g.get_from(Ref(pack, cast_pin), CONTAINER, "CurrentCount")
+        packed, empty = g.branch(g.pure("Greater_IntInt", A=count, B=0), pack)
+        g.assign(packed, field, g.pure("Add_Int64Int64", A=g.get(field), B=g.pure("Conv_IntToInt64", InInt=count)))
+        g.assign(empty, "bScannedUnsettled", True)
+        unchecked = Ref(pack, "CastFailed")
+
+    bowl_cast = g.add("cast", **{"class": BOWL})
+    g.put(bowl_cast, "Object", actor)
+    g.chain(unchecked, bowl_cast)
+    volume = g.get_from(Ref(bowl_cast, "AsBP Congee Bowl"), BOWL, "VolumeMl")
+    full, partial = g.branch(g.pure("GreaterEqual_DoubleDouble", A=volume, B=300), bowl_cast)
+    g.increment(full, "ScannedCongee")
+    g.assign(partial, "bScannedUnsettled", True)
+
+    has_food_tag, no_food_tag = g.branch(g.valid(placeable), Ref(bowl_cast, "CastFailed"))
     type_matches = g.pure("EqualEqual_NameName", A=g.get_from(placeable, PLACEABLE, "FoodType"), B="Food.Pancake")
     pancake, other = g.branch(type_matches, has_food_tag)
     g.increment(pancake, "ScannedPancakes")
@@ -158,19 +207,117 @@ def scan_item():
     g.commit()
 
 
-def scan_tray():
-    g = TrayGraph("ScanServingTray")
-    current = g.name + "::entry"
-    for field, (_, value) in MEASUREMENTS.items():
-        current = g.assign(current, field, value)
+def for_each_tray_actor(g, current, function, **args):
     actors = g.call("GetAllActorsOfClass", GAMEPLAY)
     g.object(actors, "ActorClass", ACTOR)
     g.chain(current, actors)
     loop = g.add("for_each")
     g.put(loop, "Array", Ref(actors, "OutActors"))
     g.put(loop, "Exec", Ref(actors, "then"))
-    item = g.call("ScanServingTrayItem", Tray=g.arg("Tray"), Item=Ref(loop, "Array Element"))
+    item = g.call(function, Tray=g.arg("Tray"), Item=Ref(loop, "Array Element"), **args)
     g.chain(Ref(loop, "LoopBody"), item)
+
+
+def scan_tray():
+    g = TrayGraph("ScanServingTray")
+    current = g.name + "::entry"
+    for field, (_, value) in MEASUREMENTS.items():
+        current = g.assign(current, field, value)
+    for_each_tray_actor(g, current, "ScanServingTrayItem")
+    g.commit()
+
+
+def move_cleared_item():
+    g = TrayGraph("MoveClearedTrayItem")
+    actor = g.arg("Item")
+    body = g.component(actor, PRIMITIVE)
+    detached = g.call("K2_DetachFromActor", ACTOR, self=actor, LocationRule="KeepWorld",
+                      RotationRule="KeepWorld", ScaleRule="KeepWorld")
+    g.chain(g.name+"::entry", detached)
+    stop = g.call("SetSimulatePhysics", PRIMITIVE, self=body, bSimulate=False)
+    g.chain(detached, stop)
+    moved = g.call("K2_SetActorLocationAndRotation", ACTOR, self=actor,
+                   NewLocation=g.arg("Destination"), NewRotation="0, 0, 0", bSweep=False, bTeleport=True)
+    g.chain(stop, moved)
+    resume, _ = g.branch(g.arg("bResumePhysics"), moved)
+    simulate = g.call("SetSimulatePhysics", PRIMITIVE, self=body, bSimulate=True)
+    g.chain(resume, simulate)
+    linear = g.call("SetPhysicsLinearVelocity", PRIMITIVE, self=body, NewVel="0, 0, 0")
+    g.chain(simulate, linear)
+    angular = g.call("SetPhysicsAngularVelocityInDegrees", PRIMITIVE, self=body, NewAngVel="0, 0, 0")
+    g.chain(linear, angular)
+    g.commit()
+
+
+def clear_tray_item():
+    g = TrayGraph("ClearSubmittedTrayItem")
+    actor = g.arg("Item")
+    candidate, grab, placeable, _, attached, physics = tray_candidate(g)
+    has_grab, no_grab = g.branch(g.valid(grab), candidate)
+    _, released = g.branch(g.get_from(grab, GRAB, "bIsHeld"), has_grab)
+
+    def cast(owner, pin, previous):
+        node = g.add("cast", **{"class": owner})
+        g.put(node, "Object", actor)
+        g.chain(previous, node)
+        return node, Ref(node, pin), Ref(node, "CastFailed")
+
+    def assign(previous, instance, owner, field, value):
+        node = g.set(field, value, owner)
+        g.put(node, "self", instance)
+        g.chain(previous, node)
+        return node
+
+    def destroy(previous):
+        node = g.call("K2_DestroyActor", ACTOR, self=actor)
+        g.chain(previous, node)
+
+    def move(previous, destination, simulate):
+        node = g.call("MoveClearedTrayItem", Item=actor, Destination=destination, bResumePhysics=simulate)
+        g.chain(previous, node)
+        return node
+
+    def reset_or_remove(previous, instance, owner, fields, refresh):
+        replaced, reusable = g.branch(g.get_from(instance, owner, "Replaced"), previous)
+        destroy(replaced)
+        for field, value in fields:
+            reusable = assign(reusable, instance, owner, field, value)
+        refreshed = g.call(refresh, owner, self=instance)
+        g.chain(reusable, refreshed)
+        home = g.get_from(instance, owner, "Home")
+        home_set = g.pure("Greater_DoubleDouble", A=g.pure("VSizeSquared", A=home), B=1)
+        destination = g.pure("SelectVector", A=home, B=recovery, bPickA=home_set)
+        move(refreshed, destination, g.inverse(home_set))
+
+    cup_cast, cup, unchecked = cast(CUP, "AsBP Grabbable Cup", released)
+    g.chain(no_grab, cup_cast)
+    empty = assign(cup_cast, cup, CUP, "FillAmountMl", 0)
+    refresh = g.call("AddLiquid", CUP, self=cup)
+    g.chain(empty, refresh)
+    origin = g.pure("K2_GetActorLocation", ACTOR, self=actor)
+    recovery = g.pure("Add_VectorVector", A=origin, B=g.arg("RecoveryOffset"))
+    move(refresh, recovery, True)
+
+    pack_cast, pack, unchecked = cast(CONTAINER, "AsBP Food Container", unchecked)
+    reset_or_remove(pack_cast, pack, CONTAINER,
+                    [("CurrentCount", 0), ("PreviousCount", 0), ("IsOnTray", False), ("LastSlot", "None")],
+                    "ChangeCount")
+    bowl_cast, bowl, unchecked = cast(BOWL, "AsBP Congee Bowl", unchecked)
+    reset_or_remove(bowl_cast, bowl, BOWL, [("VolumeMl", 0), ("OnTray", False)], "RefreshSoup")
+
+    has_tag, no_tag = g.branch(g.valid(placeable), unchecked)
+    pancake, other = g.branch(g.pure("EqualEqual_NameName", A=g.get_from(placeable, PLACEABLE, "FoodType"),
+                                     B="Food.Pancake"), has_tag)
+    destroy(pancake)
+    returned = move(other, recovery, g.either(attached, physics))
+    # Both paths preserve reusable props and tools placed on the serving tray.
+    g.chain(no_tag, returned)
+    g.commit()
+
+
+def clear_tray():
+    g = TrayGraph("ClearSubmittedTray")
+    for_each_tray_actor(g, g.name+"::entry", "ClearSubmittedTrayItem", RecoveryOffset=g.arg("RecoveryOffset"))
     g.commit()
 
 
@@ -178,13 +325,34 @@ def confirm_pickup(n):
     g = TrayGraph(f"ConfirmEmptyTray{n}")
     tray = g.get(f"ServingTray{n}")
     pending, _ = g.branch(g.both(g.get(f"bOrder{n}PendingPickup"), g.valid(tray)), g.name + "::entry")
+    now = g.pure("GetGameTimeInSeconds", SYS)
+    ready, _ = g.branch(g.pure("GreaterEqual_DoubleDouble", A=now,
+                               B=g.get(f"Tray{n}PickupReadyTime")), pending)
     scan = g.call("ScanServingTray", Tray=tray)
-    g.chain(pending, scan)
+    g.chain(ready, scan)
     empty, occupied = g.branch(g.pure("EqualEqual_Int64Int64", A=g.get("ScannedItems"), B=0), scan)
     confirm = g.call("ConfirmPickup", OrderId=g.get(f"PendingPickupOrder{n}Id"), TrayId=n, bTrayCleared=True)
     g.chain(empty, confirm)
     report, _ = g.branch(g.arg("ReportBlocked"), occupied)
     g.report(f"{n}号盘还有物品，请先清空餐盘。", report)
+    g.commit()
+
+
+def reject_submitted_order(n):
+    g = TrayGraph(f"RejectSubmittedOrder{n}")
+    lane = lane_fields("Left" if n == 1 else "Right")
+    same_order = g.pure("EqualEqual_Int64Int64", A=g.arg("OrderId"), B=g.get(lane["order"]))
+    active = g.enum_is(g.get(lane["state"]), "NewEnumerator2")
+    idle = g.pure("EqualEqual_Int64Int64", A=g.get(f"Ticket{n}Phase"), B=0)
+    reject, _ = g.branch(g.both(same_order, g.both(active, idle)), g.name+"::entry")
+    # The customer and paper effects share the unsuccessful completion flag.
+    rejected = g.assign(reject, f"bTicket{n}RejectedSubmission", True)
+    failed = g.assign(rejected, f"bTicket{n}TimedOut", True)
+    outgoing = g.assign(failed, lane["state"], "NewEnumerator3")
+    message = g.concat(g.get("LastMessage"), " 本单已取消，正在换单。")
+    report = g.report(message, outgoing)
+    swap = g.call(f"StartTicketSwap{n}")
+    g.chain(report, swap)
     g.commit()
 
 
@@ -194,17 +362,33 @@ def submit_tray(n):
     ready = g.require(g.valid(tray), g.name + "::entry", f"{n}号盘未绑定。")
     pickup = g.call(f"ConfirmEmptyTray{n}", ReportBlocked=False)
     g.chain(ready, pickup)
-    available = g.require(g.inverse(g.get(f"bOrder{n}PendingPickup")), pickup,
-                          f"{n}号盘还在等待取餐，请先清空餐盘。")
-    scan = g.call("ScanServingTray", Tray=tray)
-    g.chain(available, scan)
-    ready = g.require(g.inverse(g.get("bScannedUnknown")), scan, f"{n}号盘有其他物品，请取出后重新提交。")
+    available, pending = g.branch(g.inverse(g.get(f"bOrder{n}PendingPickup")), pickup)
+    wait = g.report(f"{n}号盘正在结算取餐，请稍候。", pending)
     order = lane_fields("Left" if n == 1 else "Right")["order"]
-    deliver = g.call("TryDeliverTrayContents", OrderId=g.get(order), TrayId=n,
+    captured = g.assign(available, f"Tray{n}SubmittedOrderId", g.get(order))
+    scan = g.call("ScanServingTray", Tray=tray)
+    g.chain(captured, scan)
+    ready, unknown = g.branch(g.inverse(g.get("bScannedUnknown")), scan)
+    invalid = g.report(f"{n}号盘有其他物品，请按订单重新准备。", unknown)
+    submitted_order = g.get(f"Tray{n}SubmittedOrderId")
+    deliver = g.call("TryDeliverBreakfastTray", OrderId=submitted_order, TrayId=n,
                      SoyMilkCount=g.get("ScannedSoyMilk"), PancakeCount=g.get("ScannedPancakes"),
+                     BunCount=g.get("ScannedBuns"), ShaomaiCount=g.get("ScannedShaomai"),
+                     CongeeCount=g.get("ScannedCongee"),
                      MinSoyMilkFillRatio=g.get("ScannedMinFill"), bOverflow=g.get("bScannedOverflow"),
                      bHeld=g.get("bScannedUnsettled"))
     g.chain(ready, deliver)
+    # Let the waiting customer observe a successful order before releasing the lane.
+    paid, rejected = g.branch(g.get(f"bOrder{n}PendingPickup"), deliver)
+    fail_order = g.call(f"RejectSubmittedOrder{n}", OrderId=submitted_order)
+    g.chain(rejected, fail_order)
+    g.chain(invalid, fail_order)
+    now = g.pure("GetGameTimeInSeconds", SYS)
+    after_customer_tick = g.assign(paid, f"Tray{n}PickupReadyTime", g.pure("Add_DoubleDouble", A=now, B=.45))
+    offset = "67, -22, 4" if n == 1 else "-67, -22, 4"
+    cleared = g.call("ClearSubmittedTray", Tray=tray, RecoveryOffset=offset)
+    for previous in (after_customer_tick, fail_order, wait):
+        g.chain(previous, cleared)
     g.commit()
 
 
@@ -268,8 +452,12 @@ if __name__ == "__main__":
     prepare()
     scan_item()
     scan_tray()
+    move_cleared_item()
+    clear_tray_item()
+    clear_tray()
     for n in (1, 2):
         confirm_pickup(n)
+        reject_submitted_order(n)
         submit_tray(n)
     update_pickup()
     route_input()
