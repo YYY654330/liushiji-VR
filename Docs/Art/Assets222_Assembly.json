@@ -1,0 +1,1069 @@
+{
+  "units": "UE centimetres",
+  "root": "/Game/Art_Assets/food",
+  "parts_are_independent": true,
+  "assembly_rule": "For each source FBX, put all listed parts under one parent with relative location(0,0,0), rotation(0,0,0), scale(1,1,1). Source node transforms are baked into geometry; scale the parent uniformly when needed. Do not add duplicate pots or ladles.",
+  "sources": [
+    {
+      "source_fbx": "mianhu bowl.fbx",
+      "source_sha256": "74f56b55b69ea05c2b70d05e06609d08d4f4194d68eaae5d1300166c4191e78f",
+      "folder": "/Game/Art_Assets/mianhu_bowl",
+      "parts": [
+        {
+          "object": "restaurant-kitchen-vessels_gn11-deep",
+          "asset": "/Game/Art_Assets/mianhu_bowl/SM_mianhu_bowl_restaurant_kitchen_vessels_gn11_deep",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            53.0,
+            32.5000057220459,
+            15.000008337315649
+          ],
+          "material_slots": [
+            "M_BatterBucket_ORM"
+          ]
+        },
+        {
+          "object": "Batter_Surface",
+          "asset": "/Game/Art_Assets/mianhu_bowl/SM_mianhu_bowl_Batter_Surface",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            49.20182991027832,
+            28.701831817626953,
+            0.0
+          ],
+          "material_slots": [
+            "M_Batter_Surface"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "mianhu ladle.fbx",
+      "source_sha256": "569221b8d7571d02c6e5ca61fb7c247c02903dd1639545291b18d43e065afba2",
+      "folder": "/Game/Art_Assets/mianhu_ladle",
+      "parts": [
+        {
+          "object": "Ladle_Small_Green",
+          "asset": "/Game/Art_Assets/mianhu_ladle/SM_mianhu_ladle",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            5.94160795211792,
+            5.462365388870239,
+            25.29639434814453
+          ],
+          "material_slots": [
+            "ladle_body_pbr"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "paper bag.fbx",
+      "source_sha256": "a54bc6608ce23387332b50a4e2b348849fd626c7526b63544f1046d5af9e3e8f",
+      "folder": "/Game/Art_Assets/paper_bag",
+      "parts": [
+        {
+          "object": "Mesh",
+          "asset": "/Game/Art_Assets/paper_bag/SM_paper_bag",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            124.39138793945312,
+            87.76295852661133,
+            190.41917419433594
+          ],
+          "material_slots": [
+            "Material"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "rubbish bin.fbx",
+      "source_sha256": "973140b5baf610f96aaeaccc19ca0bc73b2716db545a899b68b5f23e3091cf58",
+      "folder": "/Game/Art_Assets/rubbish_bin",
+      "parts": [
+        {
+          "object": "room-trash-bin-kit_open-square",
+          "asset": "/Game/Art_Assets/rubbish_bin/SM_rubbish_bin",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            25.999999046325684,
+            21.0,
+            35.0
+          ],
+          "material_slots": [
+            "M_room-trash-bin-kit_open-square"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "zhou guo.fbx",
+      "source_sha256": "57d53c7968f6b0cfa10fabaf96c99ef874c6330dd96af74692d9f403ee4f773c",
+      "folder": "/Game/Art_Assets/zhou_guo",
+      "parts": [
+        {
+          "object": "stockpot",
+          "asset": "/Game/Art_Assets/zhou_guo/SM_zhou_guo",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            36998.3125,
+            28900.0,
+            31229.021355961566
+          ],
+          "material_slots": [
+            "Material_0"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "zhou ladle.fbx",
+      "source_sha256": "abe649d831eee1ab1362c92a01a176b9e0c264704b3532aadf82953d11edb54e",
+      "folder": "/Game/Art_Assets/zhou_ladle",
+      "parts": [
+        {
+          "object": "Ladle_Large_Purple",
+          "asset": "/Game/Art_Assets/zhou_ladle/SM_zhou_ladle",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            9.110466361045837,
+            8.25981855392456,
+            34.4138445854187
+          ],
+          "material_slots": [
+            "ladle_body_pbr"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "baozi raw/baozi raw.fbx",
+      "source_sha256": "4c51d62a6c9627cafd7a69e1f7be30144bfce2396ffe29701dd72674596a63cb",
+      "folder": "/Game/Art_Assets/food/baozi_raw",
+      "parts": [
+        {
+          "object": "SM_Baozi_Raw",
+          "asset": "/Game/Art_Assets/food/baozi_raw/SM_baozi_raw",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            7.784538269042969,
+            7.390716552734375,
+            6.38344419002533
+          ],
+          "material_slots": [
+            "M_Baozi_Raw"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "Baozi shu/baozi shu.fbx",
+      "source_sha256": "2d1436f9288f0b6d0e3824e49d8f2ada1ef6f9a0c737a09cd37d25184ae94dfd",
+      "folder": "/Game/Art_Assets/food/Baozi_shu",
+      "parts": [
+        {
+          "object": "SM_Baozi_Cooked_VR",
+          "asset": "/Game/Art_Assets/food/Baozi_shu/SM_baozi_shu",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            7.785373687744141,
+            7.391876220703125,
+            6.3826488852500916
+          ],
+          "material_slots": [
+            "M_Baozi_Cooked_VR"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "BlackRicePorridge/Bowl/SM_BlackRicePorridge_Bowl.fbx",
+      "source_sha256": "4a1308c1094d33f23ebb68a4cb7d58af1205663a1675736d31363d7d6ae60e03",
+      "folder": "/Game/Art_Assets/food/BlackRicePorridge/Bowl",
+      "parts": [
+        {
+          "object": "SM_BlackRicePorridge_Bowl",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Bowl/SM_BlackRicePorridge_Bowl",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            12.901554107666016,
+            12.901665687561035,
+            0.37394681572914124
+          ],
+          "material_slots": [
+            "M_BlackRicePorridge_Surface",
+            "M_BlackRicePorridge_Ingredients"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "BlackRicePorridge/Ladle/SM_BlackRicePorridge_Ladle.fbx",
+      "source_sha256": "94dc70f543351a6eb3933b38137afe1a06125eeaea1b0c75ed02dfadfa921f1f",
+      "folder": "/Game/Art_Assets/food/BlackRicePorridge/Ladle",
+      "parts": [
+        {
+          "object": "Food_BlackRicePorridge",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Ladle/SM_BlackRicePorridge_Ladle_Food_BlackRicePorridge",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            8.582852721214294,
+            7.46780800819397,
+            4.514941215515137
+          ],
+          "material_slots": [
+            "M_BlackRicePorridge_Surface",
+            "M_BlackRicePorridge_Ingredients"
+          ]
+        },
+        {
+          "object": "Ladle_Purple_Large",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Ladle/SM_BlackRicePorridge_Ladle_Ladle_Purple_Large",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            9.110326886177063,
+            8.268973112106323,
+            34.4175910949707
+          ],
+          "material_slots": [
+            "ladle_body_pbr"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "BlackRicePorridge/Pot/SM_BlackRicePorridge_Pot.fbx",
+      "source_sha256": "6928bc3eb9825f9d2fcbb5320e6180e7e2368d202244362b18fc5bfba79cd8b0",
+      "folder": "/Game/Art_Assets/food/BlackRicePorridge/Pot",
+      "parts": [
+        {
+          "object": "Food_BlackRicePorridge",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Pot/SM_BlackRicePorridge_Pot_Food_BlackRicePorridge",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            134.60874938964844,
+            135.0512237548828,
+            0.5337463617324829
+          ],
+          "material_slots": [
+            "M_BlackRicePorridge_Surface",
+            "M_BlackRicePorridge_Ingredients"
+          ]
+        },
+        {
+          "object": "Pot_Body",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Pot/SM_BlackRicePorridge_Pot_Pot_Body",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            189.70960235595703,
+            140.2422103881836,
+            102.96702194213867
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        },
+        {
+          "object": "Pot_Lid_Open",
+          "asset": "/Game/Art_Assets/food/BlackRicePorridge/Pot/SM_BlackRicePorridge_Pot_Pot_Lid_Open",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            121.47072982788086,
+            40.787803649902344,
+            119.37661743164062
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "chayedan/chayedan.fbx",
+      "source_sha256": "c1b0cbce349dee94ca11332f58676f962adb25a3eede2ae833b70faf932ac206",
+      "folder": "/Game/Art_Assets/food/chayedan",
+      "parts": [
+        {
+          "object": "SM_TeaEggShell_VR",
+          "asset": "/Game/Art_Assets/food/chayedan/SM_chayedan",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            5.351734638214111,
+            5.242305755615234,
+            7.0
+          ],
+          "material_slots": [
+            "M_TeaEggShell_VR"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "Hulatang/Bowl/SM_Hulatang_Bowl.fbx",
+      "source_sha256": "581e7ee24d36f8797e0d938e2baf26e028c3cdb4093240025ea01d37e0699c83",
+      "folder": "/Game/Art_Assets/food/Hulatang/Bowl",
+      "parts": [
+        {
+          "object": "SM_Hulatang_Bowl",
+          "asset": "/Game/Art_Assets/food/Hulatang/Bowl/SM_Hulatang_Bowl",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            12.901715278625488,
+            12.901665687561035,
+            1.182027518749237
+          ],
+          "material_slots": [
+            "M_Hulatang_Surface",
+            "M_Hulatang_Ingredients"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "Hulatang/Ladle/SM_Hulatang_Ladle.fbx",
+      "source_sha256": "4a42d4e586d70ff77eb5a7a4a1bf48e8aff5366fda8a8b0f6707d8ccf12ecea7",
+      "folder": "/Game/Art_Assets/food/Hulatang/Ladle",
+      "parts": [
+        {
+          "object": "Food_Hulatang",
+          "asset": "/Game/Art_Assets/food/Hulatang/Ladle/SM_Hulatang_Ladle_Food_Hulatang",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            8.582852721214294,
+            7.46780800819397,
+            4.514941215515137
+          ],
+          "material_slots": [
+            "M_Hulatang_Surface",
+            "M_Hulatang_Ingredients"
+          ]
+        },
+        {
+          "object": "Ladle_Purple_Large",
+          "asset": "/Game/Art_Assets/food/Hulatang/Ladle/SM_Hulatang_Ladle_Ladle_Purple_Large",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            9.110326886177063,
+            8.268973112106323,
+            34.4175910949707
+          ],
+          "material_slots": [
+            "ladle_body_pbr"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "Hulatang/Pot/SM_Hulatang_Pot.fbx",
+      "source_sha256": "059bbd24d989a198e35e9e58f0159df2c0ea204142966b5d4fc9b1d3e258aa19",
+      "folder": "/Game/Art_Assets/food/Hulatang/Pot",
+      "parts": [
+        {
+          "object": "Food_Hulatang",
+          "asset": "/Game/Art_Assets/food/Hulatang/Pot/SM_Hulatang_Pot_Food_Hulatang",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            134.61144256591797,
+            135.04792022705078,
+            1.1885299682617188
+          ],
+          "material_slots": [
+            "M_Hulatang_Surface",
+            "M_Hulatang_Ingredients"
+          ]
+        },
+        {
+          "object": "Pot_Body",
+          "asset": "/Game/Art_Assets/food/Hulatang/Pot/SM_Hulatang_Pot_Pot_Body",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            189.70960235595703,
+            140.2422103881836,
+            102.96702194213867
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        },
+        {
+          "object": "Pot_Lid_Open",
+          "asset": "/Game/Art_Assets/food/Hulatang/Pot/SM_Hulatang_Pot_Pot_Lid_Open",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            121.47072982788086,
+            40.787803649902344,
+            119.37661743164062
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "PreservedEggPorkPorridge/Bowl/SM_PreservedEggPorkPorridge_Bowl.fbx",
+      "source_sha256": "fc26325b010bb0a0390207d9c57ec7516ede3c36cc3dde18c5ecca1c54ef70b4",
+      "folder": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Bowl",
+      "parts": [
+        {
+          "object": "SM_PreservedEggPorkPorridge_Bowl",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Bowl/SM_PreservedEggPorkPorridge_Bowl",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            12.901665687561035,
+            12.901665687561035,
+            1.191552311182022
+          ],
+          "material_slots": [
+            "M_PreservedEggPorkPorridge_Surface",
+            "M_PreservedEggPorkPorridge_Ingredients"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "PreservedEggPorkPorridge/Ladle/SM_PreservedEggPorkPorridge_Ladle.fbx",
+      "source_sha256": "8b63bd813adbfae188e6b8bc7b6fecabdbe0abf20caabe0b53b7dc59eb169480",
+      "folder": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Ladle",
+      "parts": [
+        {
+          "object": "Food_PreservedEggPorkPorridge",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Ladle/SM_PreservedEggPorkPorridge_Ladle_Food_PreservedEggPorkPorridge",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            8.582852721214294,
+            7.46780800819397,
+            4.514941215515137
+          ],
+          "material_slots": [
+            "M_PreservedEggPorkPorridge_Surface",
+            "M_PreservedEggPorkPorridge_Ingredients"
+          ]
+        },
+        {
+          "object": "Ladle_Purple_Large",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Ladle/SM_PreservedEggPorkPorridge_Ladle_Ladle_Purple_Large",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            9.110326886177063,
+            8.268973112106323,
+            34.4175910949707
+          ],
+          "material_slots": [
+            "ladle_body_pbr"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "PreservedEggPorkPorridge/Pot/SM_PreservedEggPorkPorridge_Pot.fbx",
+      "source_sha256": "fec4477d7b33acc103fb5937159789c790f15af035416cd5f2dc1afd3b45d90e",
+      "folder": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Pot",
+      "parts": [
+        {
+          "object": "Food_PreservedEggPorkPorridge",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Pot/SM_PreservedEggPorkPorridge_Pot_Food_PreservedEggPorkPorridge",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            134.60931396484375,
+            135.05221557617188,
+            1.4324030578136444
+          ],
+          "material_slots": [
+            "M_PreservedEggPorkPorridge_Surface",
+            "M_PreservedEggPorkPorridge_Ingredients"
+          ]
+        },
+        {
+          "object": "Pot_Body",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Pot/SM_PreservedEggPorkPorridge_Pot_Pot_Body",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            189.70960235595703,
+            140.2422103881836,
+            102.96702194213867
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        },
+        {
+          "object": "Pot_Lid_Open",
+          "asset": "/Game/Art_Assets/food/PreservedEggPorkPorridge/Pot/SM_PreservedEggPorkPorridge_Pot_Pot_Lid_Open",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            121.47072982788086,
+            40.787803649902344,
+            119.37661743164062
+          ],
+          "material_slots": [
+            "M_Brushed_StainlessSteel"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "shaomai/shaomai.fbx",
+      "source_sha256": "961e3cdde79a2a8a479f9b78540307b68ed91060e9cf36dd9ab9702ecb1e1287",
+      "folder": "/Game/Art_Assets/food/shaomai",
+      "parts": [
+        {
+          "object": "tripo_node_5dbcc5b1",
+          "asset": "/Game/Art_Assets/food/shaomai/SM_shaomai",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            8.872446060180664,
+            8.395666122436523,
+            7.0
+          ],
+          "material_slots": [
+            "tripo_mat_5dbcc5b1"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "shaomai raw/shaomai raw.fbx",
+      "source_sha256": "e2a34a8ef1e2acd92d8a223b2000eb6056ec6dab377417f49b83768e15990b0b",
+      "folder": "/Game/Art_Assets/food/shaomai_raw",
+      "parts": [
+        {
+          "object": "tripo_node_5dbcc5b1",
+          "asset": "/Game/Art_Assets/food/shaomai_raw/SM_shaomai_raw",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            8.872446537017822,
+            8.395666122436523,
+            7.0
+          ],
+          "material_slots": [
+            "M_shaomai_RawChilled"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "shuizhudan/鸡蛋.fbx",
+      "source_sha256": "cb180a5b1a17c3e88987249840a00a54931749d067e69b3c5fa981a12b2b35ea",
+      "folder": "/Game/Art_Assets/food/shuizhudan",
+      "parts": [
+        {
+          "object": "tripo_node_b830586c",
+          "asset": "/Game/Art_Assets/food/shuizhudan/SM_鸡蛋",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            5.351734638214111,
+            5.2423059940338135,
+            7.0
+          ],
+          "material_slots": [
+            "tripo_mat_b830586c"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "youtiao/youtiao.fbx",
+      "source_sha256": "6fa0f51b0d2c379d11132f730de6085e420f81fd88556b303789a5f8574ee274",
+      "folder": "/Game/Art_Assets/food/youtiao",
+      "parts": [
+        {
+          "object": "tripo_node_d4961d52",
+          "asset": "/Game/Art_Assets/food/youtiao/SM_youtiao",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            4.0,
+            16.023483276367188,
+            3.7964775562286377
+          ],
+          "material_slots": [
+            "tripo_mat_d4961d52"
+          ]
+        }
+      ]
+    },
+    {
+      "source_fbx": "youtiao raw/youtiao raw.fbx",
+      "source_sha256": "e03eddd03ae0e2f88ef448caa5f4ccf07ad4b614f7b80c06d7925d0d8f5b0e24",
+      "folder": "/Game/Art_Assets/food/youtiao_raw",
+      "parts": [
+        {
+          "object": "tripo_node_d4961d52",
+          "asset": "/Game/Art_Assets/food/youtiao_raw/SM_youtiao_raw",
+          "relative_location": [
+            0,
+            0,
+            0
+          ],
+          "relative_rotation": [
+            0,
+            0,
+            0
+          ],
+          "relative_scale": [
+            1,
+            1,
+            1
+          ],
+          "dimensions_cm": [
+            4.000000715255737,
+            16.023483276367188,
+            3.7964775562286377
+          ],
+          "material_slots": [
+            "M_youtiao_RawChilled"
+          ]
+        }
+      ]
+    }
+  ]
+}
