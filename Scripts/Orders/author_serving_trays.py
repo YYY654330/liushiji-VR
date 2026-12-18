@@ -12,6 +12,7 @@ GRAB = "/Game/XRFramework/Blueprints/BP_GrabComponent.BP_GrabComponent_C"
 BREAKFAST = "/Game/Liushiji/Breakfast"
 CONTAINER = f"{BREAKFAST}/BP_FoodContainer.BP_FoodContainer_C"
 BOWL = f"{BREAKFAST}/BP_CongeeBowl.BP_CongeeBowl_C"
+YOUTIAO = f"{BREAKFAST}/Youtiao/BP_YoutiaoServing.BP_YoutiaoServing_C"
 MEASUREMENTS = {
     "ScannedItems": ("int64", 0),
     "ScannedSoyMilk": ("int64", 0),
@@ -19,6 +20,8 @@ MEASUREMENTS = {
     "ScannedBuns": ("int64", 0),
     "ScannedShaomai": ("int64", 0),
     "ScannedCongee": ("int64", 0),
+    "ScannedPreservedEggPorkPorridge": ("int64", 0),
+    "ScannedYoutiao": ("int64", 0),
     "ScannedMinFill": ("real", 1),
     "bScannedUnknown": ("bool", False),
     "bScannedUnsettled": ("bool", False),
@@ -142,7 +145,7 @@ def tray_candidate(g):
     grab, placeable, body = (g.component(actor, cls) for cls in (GRAB, PLACEABLE, PRIMITIVE))
     has_body, _ = g.branch(g.valid(body), nearby)
     physics = g.pure("IsSimulatingPhysics", "/Script/Engine.SceneComponent", self=body)
-    candidate, _ = g.branch(g.either(g.either(g.valid(grab), g.valid(placeable)), physics), has_body)
+    candidate, _ = g.branch(g.either(on_tray, g.either(g.either(g.valid(grab), g.valid(placeable)), physics)), has_body)
     return candidate, grab, placeable, body, on_tray, physics
 
 
@@ -195,10 +198,23 @@ def scan_item():
     g.chain(unchecked, bowl_cast)
     volume = g.get_from(Ref(bowl_cast, "AsBP Congee Bowl"), BOWL, "VolumeMl")
     full, partial = g.branch(g.pure("GreaterEqual_DoubleDouble", A=volume, B=300), bowl_cast)
-    g.increment(full, "ScannedCongee")
+    preserved, black = g.branch(g.pure("ActorHasTag", ACTOR, self=actor, Tag="PreservedEggPorkPorridge"), full)
+    g.increment(preserved, "ScannedPreservedEggPorkPorridge")
+    g.increment(black, "ScannedCongee")
     g.assign(partial, "bScannedUnsettled", True)
 
-    has_food_tag, no_food_tag = g.branch(g.valid(placeable), Ref(bowl_cast, "CastFailed"))
+    fried_cast = g.add("cast", **{"class": YOUTIAO})
+    g.put(fried_cast, "Object", actor)
+    g.chain(Ref(bowl_cast, "CastFailed"), fried_cast)
+    portion = Ref(fried_cast, "AsBP Youtiao Serving")
+    count = g.get_from(portion, YOUTIAO, "CurrentCount")
+    valid_count = g.both(g.pure("Greater_IntInt", A=count, B=0), g.pure("LessEqual_IntInt", A=count, B=3))
+    ready, empty = g.branch(valid_count, fried_cast)
+    g.assign(ready, "ScannedYoutiao", g.pure("Add_Int64Int64", A=g.get("ScannedYoutiao"),
+                                           B=g.pure("Conv_IntToInt64", InInt=count)))
+    g.assign(empty, "bScannedUnsettled", True)
+
+    has_food_tag, no_food_tag = g.branch(g.valid(placeable), Ref(fried_cast, "CastFailed"))
     type_matches = g.pure("EqualEqual_NameName", A=g.get_from(placeable, PLACEABLE, "FoodType"), B="Food.Pancake")
     pancake, other = g.branch(type_matches, has_food_tag)
     g.increment(pancake, "ScannedPancakes")
@@ -305,6 +321,9 @@ def clear_tray_item():
     bowl_cast, bowl, unchecked = cast(BOWL, "AsBP Congee Bowl", unchecked)
     reset_or_remove(bowl_cast, bowl, BOWL, [("VolumeMl", 0), ("OnTray", False)], "RefreshSoup")
 
+    fried_cast, _, unchecked = cast(YOUTIAO, "AsBP Youtiao Serving", unchecked)
+    destroy(fried_cast)
+
     has_tag, no_tag = g.branch(g.valid(placeable), unchecked)
     pancake, other = g.branch(g.pure("EqualEqual_NameName", A=g.get_from(placeable, PLACEABLE, "FoodType"),
                                      B="Food.Pancake"), has_tag)
@@ -371,10 +390,11 @@ def submit_tray(n):
     ready, unknown = g.branch(g.inverse(g.get("bScannedUnknown")), scan)
     invalid = g.report(f"{n}号盘有其他物品，请按订单重新准备。", unknown)
     submitted_order = g.get(f"Tray{n}SubmittedOrderId")
-    deliver = g.call("TryDeliverBreakfastTray", OrderId=submitted_order, TrayId=n,
+    deliver = g.call("TryDeliverMenuTray", OrderId=submitted_order, TrayId=n,
                      SoyMilkCount=g.get("ScannedSoyMilk"), PancakeCount=g.get("ScannedPancakes"),
                      BunCount=g.get("ScannedBuns"), ShaomaiCount=g.get("ScannedShaomai"),
-                     CongeeCount=g.get("ScannedCongee"),
+                     CongeeCount=g.get("ScannedCongee"), PreservedEggPorkPorridgeCount=g.get("ScannedPreservedEggPorkPorridge"),
+                     YoutiaoCount=g.get("ScannedYoutiao"),
                      MinSoyMilkFillRatio=g.get("ScannedMinFill"), bOverflow=g.get("bScannedOverflow"),
                      bHeld=g.get("bScannedUnsettled"))
     g.chain(ready, deliver)

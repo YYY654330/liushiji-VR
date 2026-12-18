@@ -1,6 +1,6 @@
 """Exercise the cooked Blueprint logic through the editor's transient-actor harness."""
 from author_menu_prices import PRICES
-from author_paper_orders import MENU
+from author_paper_orders import MENU, SINGLE_UNIT_PRODUCTS, LARGE_SLOT_PRODUCTS, PORRIDGE_PRODUCTS
 from graph_tools import lane_fields
 from author_serving_trays import editor
 
@@ -23,13 +23,16 @@ def verify_generation(side):
     other = f"Order{3-slot}PancakeCount"
     refill = step(f"Refill{side}Order", {lane["state"]: "NewEnumerator0", other: 1},
                   expect={other: 1})
-    result = editor("test", steps=[refill]*450)
+    result = editor("test", steps=[refill]*600)
     assert result["passed"], side
     actual = {tuple(int(row["values"][name]) for name in fields) for row in result["steps"]}
     expected = set()
     for first in range(len(PRODUCTS)):
         for second in range(-1, len(PRODUCTS)):
-            if first == second and PRODUCTS[first] in ("Pancake", "Congee"):
+            if first == second and PRODUCTS[first] in SINGLE_UNIT_PRODUCTS:
+                continue
+            if second >= 0 and any(PRODUCTS[first] in group and PRODUCTS[second] in group
+                                   for group in (LARGE_SLOT_PRODUCTS, PORRIDGE_PRODUCTS)):
                 continue
             expected.add(tuple(int(i == first)+int(i == second) for i in range(len(PRODUCTS))))
     assert actual == expected, (side, expected-actual, actual-expected)
@@ -40,7 +43,9 @@ def verify_delivery(side):
     lane = lane_fields(side)
     slot = lane["num"]
     steps = []
-    cases = [{"Bun": 2}, {"Shaomai": 1, "Congee": 1}, {"Pancake": 1, "SoyMilk": 1}]
+    cases = [{"Bun": 2}, {"Shaomai": 1, "Congee": 1}, {"Pancake": 1, "SoyMilk": 1},
+             {"Youtiao": 1}, {"Youtiao": 1, "SoyMilk": 1},
+             {"PreservedEggPorkPorridge": 1}, {"Youtiao": 1, "PreservedEggPorkPorridge": 1}]
     for menu in cases:
         setup = {
             lane["state"]: "NewEnumerator2", lane["order"]: 42, lane["tray"]: slot,
@@ -56,14 +61,16 @@ def verify_delivery(side):
             **{f"{food}Count": menu.get(food, 0) for food in PRODUCTS},
         }
         rejected = {"Revenue": 0, f"bOrder{slot}PendingPickup": "False"}
-        steps.append(step("TryDeliverBreakfastTray", setup, {**args, "BunCount": menu.get("Bun", 0)+1}, rejected))
-        steps.append(step("TryDeliverBreakfastTray", setup, {**args, "bHeld": "True"}, rejected))
+        steps.append(step("TryDeliverMenuTray", setup, {**args, "BunCount": menu.get("Bun", 0)+1}, rejected))
+        steps.append(step("TryDeliverMenuTray", setup, {**args, "YoutiaoCount": 1-menu.get("Youtiao", 0)}, rejected))
+        steps.append(step("TryDeliverMenuTray", setup, {**args, "PreservedEggPorkPorridgeCount": 1-menu.get("PreservedEggPorkPorridge", 0)}, rejected))
+        steps.append(step("TryDeliverMenuTray", setup, {**args, "bHeld": "True"}, rejected))
         if "SoyMilk" in menu:
-            steps.append(step("TryDeliverBreakfastTray", setup, {**args, "MinSoyMilkFillRatio": .79}, rejected))
+            steps.append(step("TryDeliverMenuTray", setup, {**args, "MinSoyMilkFillRatio": .79}, rejected))
         price = sum(PRICES[food]*count for food, count in menu.items())
         accepted = {"Revenue": price, f"PendingPickupOrder{slot}Id": 42, f"bOrder{slot}PendingPickup": "True"}
-        steps.append(step("TryDeliverBreakfastTray", setup, args, accepted))
-        steps.append(step("TryDeliverBreakfastTray", args=args, expect=accepted))
+        steps.append(step("TryDeliverMenuTray", setup, args, accepted))
+        steps.append(step("TryDeliverMenuTray", args=args, expect=accepted))
     result = editor("test", steps=steps)
     for index, row in enumerate(result["steps"]):
         assert row["passed"], (side, steps[index], row["values"].get("LastMessage"), row["values"].get("Revenue"))

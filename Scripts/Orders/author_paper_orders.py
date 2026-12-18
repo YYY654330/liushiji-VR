@@ -10,7 +10,11 @@ COMPONENT = "/Script/UMG.WidgetComponent"
 DISSOLVE = "/Game/Liushiji/Orders/M_OrderTicketDissolve.M_OrderTicketDissolve"
 MATH, STR, TEXT, SYS = b.MATH, b.STR, b.TEXT, b.SYS
 Graph, Ref = b.Graph, b.Ref
-MENU = [("SoyMilk", "豆浆"), ("Pancake", "煎饼"), ("Bun", "包子"), ("Shaomai", "烧卖"), ("Congee", "黑米粥")]
+MENU = [("SoyMilk", "豆浆"), ("Pancake", "煎饼"), ("Bun", "包子"), ("Shaomai", "烧卖"),
+        ("Congee", "黑米粥"), ("PreservedEggPorkPorridge", "皮蛋瘦肉粥"), ("Youtiao", "油条")]
+SINGLE_UNIT_PRODUCTS = {"Pancake", "Congee", "PreservedEggPorkPorridge", "Youtiao"}
+LARGE_SLOT_PRODUCTS = {"Pancake", "Youtiao"}
+PORRIDGE_PRODUCTS = {"Congee", "PreservedEggPorkPorridge"}
 ROOT = Path(__file__).resolve().parents[2] / "Saved/Tests/Orders"
 ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -46,8 +50,9 @@ CONTENTS = [
 ]
 EXTRA_MENU = MENU[2:]
 BREAKFAST_CONTENTS = CONTENTS + [
-    {"name": product+"Count", "type": "int64"} for product, _ in EXTRA_MENU
+    {"name": product+"Count", "type": "int64"} for product, _ in EXTRA_MENU if product != "Youtiao"
 ]
+MENU_CONTENTS = BREAKFAST_CONTENTS + [{"name": "YoutiaoCount", "type": "int64"}]
 
 def prepare():
     snapshot=request({"blueprint":BP,"action":"inspect"})
@@ -82,6 +87,8 @@ def prepare():
             ops.append({"op":"variable","name":name,"type":"int","value":"0"})
     if "TryDeliverBreakfastTray" not in graphs:
         ops.append({"op":"create_function","name":"TryDeliverBreakfastTray","inputs":BREAKFAST_CONTENTS})
+    if "TryDeliverMenuTray" not in graphs:
+        ops.append({"op":"create_function","name":"TryDeliverMenuTray","inputs":MENU_CONTENTS})
     for name in ["TryDeliverTrayContents","DeliverTrayOrder1","DeliverTrayOrder2"]:
         if name not in graphs:
             ops.append({"op":"create_function","name":name,"inputs":CONTENTS})
@@ -103,10 +110,24 @@ def refill(side):
     rank=g.get("MenuSecondRank")
     offset=g.pure("SelectInt",A=1,B=0,bPickA=g.pure("GreaterEqual_IntInt",A=rank,B=first))
     other=g.pure("Add_IntInt",A=rank,B=offset)
-    # Two pancakes or two porridge bowls cannot share their dedicated serving slot.
-    duplicate=g.pure("BooleanAND",A=g.pure("EqualEqual_IntInt",A=rank,B=-2),
-        B=g.pure("BooleanAND",A=g.pure("NotEqual_IntInt",A=first,B=1),B=g.pure("NotEqual_IntInt",A=first,B=4)))
-    second=g.pure("SelectInt",A=first,B=other,bPickA=duplicate)
+    # Foods that need a dedicated physical slot cannot be served twice.
+    duplicate=g.pure("EqualEqual_IntInt",A=rank,B=-2)
+    for index,(product,_) in enumerate(MENU):
+        if product in SINGLE_UNIT_PRODUCTS:
+            duplicate=g.pure("BooleanAND",A=duplicate,B=g.pure("NotEqual_IntInt",A=first,B=index))
+    second_candidate=g.pure("SelectInt",A=first,B=other,bPickA=duplicate)
+    # The large slot and the porridge slot can each hold one serving.
+    def uses_slot(choice, products):
+        matches=False
+        for index,(product,_) in enumerate(MENU):
+            if product in products:
+                matches=g.pure("BooleanOR",A=matches,B=g.pure("EqualEqual_IntInt",A=choice,B=index))
+        return matches
+    conflict=False
+    for products in (LARGE_SLOT_PRODUCTS, PORRIDGE_PRODUCTS):
+        same_slot=g.pure("BooleanAND",A=uses_slot(first, products),B=uses_slot(second_candidate, products))
+        conflict=g.pure("BooleanOR",A=conflict,B=same_slot)
+    second=g.pure("SelectInt",A=-1,B=second_candidate,bPickA=conflict)
     counts=[]
     for index,(product,_) in enumerate(MENU):
         first_match=g.pure("EqualEqual_IntInt",A=first,B=index)
@@ -117,8 +138,8 @@ def refill(side):
     for name,value in [
         (f["order"],g.get("NextOrderId")),
         ("NextOrderId",g.pure("Add_Int64Int64",A=g.get("NextOrderId"),B=1)),
-        ("MenuFirstItem",g.pure("RandomIntegerInRange",Min=0,Max=4)),
-        ("MenuSecondRank",g.pure("RandomIntegerInRange",Min=-2,Max=3)),
+        ("MenuFirstItem",g.pure("RandomIntegerInRange",Min=0,Max=len(MENU)-1)),
+        ("MenuSecondRank",g.pure("RandomIntegerInRange",Min=-2,Max=len(MENU)-2)),
         *counts,
         (f"Order{n}Deadline",0),(f"bTicket{n}TimedOut",False),(f"bTicket{n}RejectedSubmission",False),
         (f["tray"],n),(f["paid"],False),(f["locked"],g.get(f"bOrder{n}PendingPickup")),(f["state"],"NewEnumerator2"),
@@ -318,6 +339,12 @@ def dispatch():
     g.submit()
 
     g=clear("TryDeliverBreakfastTray")
+    legacy=g.call("TryDeliverMenuTray",YoutiaoCount=0,
+                  **{i["name"]:g.arg(i["name"]) for i in BREAKFAST_CONTENTS})
+    g.chain(g.name+"::entry",legacy)
+    g.submit()
+
+    g=clear("TryDeliverMenuTray")
     one,other=g.branch(g.pure("EqualEqual_Int64Int64",A=g.arg("TrayId"),B=1),g.name+"::entry")
     two,invalid=g.branch(g.pure("EqualEqual_Int64Int64",A=g.arg("TrayId"),B=2),other)
     for n,prev in [(1,one),(2,two)]:
@@ -351,7 +378,7 @@ def debug_delivery(side):
     pending,clear_tray=g.branch(g.get(f"bOrder{slot}PendingPickup"),can_deliver)
     pickup=g.call("DebugPickup"+side)
     g.chain(pending,pickup)
-    delivery=g.call("TryDeliverBreakfastTray",OrderId=g.get(f["order"]),TrayId=slot,
+    delivery=g.call("TryDeliverMenuTray",OrderId=g.get(f["order"]),TrayId=slot,
         **{product+"Count":g.get(f"Order{slot}{product}Count") for product,_ in MENU},
         MinSoyMilkFillRatio=.9,bOverflow=False,bHeld=False)
     g.chain(pickup,delivery)

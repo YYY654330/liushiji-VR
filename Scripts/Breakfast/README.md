@@ -1,6 +1,6 @@
 # 留食记 · 早餐打包和上盘
 
-在 `/Game/Wu/AAA` 中运行。包装、蒸点、粥和工具在 `/Game/Liushiji/Breakfast`。煎饼、包子、烧卖、豆浆和黑米粥可在上盘后按确认铃提交。油条可上盘。
+在 `/Game/Wu/AAA` 中运行。包装、蒸点、粥和工具在 `/Game/Liushiji/Breakfast`。煎饼、包子、烧卖、豆浆、黑米粥、皮蛋瘦肉粥和油条可在上盘后按确认铃提交。
 
 ## 桌面操作
 
@@ -65,7 +65,7 @@
 | GoldenSeconds | 6.5 | 金黄状态的保持时间 |
 | CharSeconds | 3.0 | 逐渐变深至完全炸焦 |
 
-`FryState` 为 0 等待、1 油炸、2 可夹取、3 炸焦。`BP_FryTongs` 在开局时由工作区生成，关卡里无需额外摆一把。`BP_YoutiaoServing` 记录 `FoodType = Food.Youtiao` 和 `CurrentCount = 1–3`。本功能到上盘为止，未新增点单或结算规则。
+`FryState` 为 0 等待、1 油炸、2 可夹取、3 炸焦。`BP_FryTongs` 在开局时由工作区生成，关卡里无需额外摆一把。`BP_YoutiaoServing` 记录 `FoodType = Food.Youtiao` 和 `CurrentCount = 1–3`。订单系统按实际根数计数，默认单价 3 元；正确或错误提交时均自动移除上盘的油条和防油纸。
 
 在编辑器 Cmd 中执行以下命令可按默认时间参数测试两锅，包含夹取、错放、火候、占位保护、配豆浆和炸焦清理。测试时请让脚本控制桌面模拟手，豆浆通过 AddLiquid 预先加满。输出在 `Saved/BreakfastChecks/Youtiao`。
 

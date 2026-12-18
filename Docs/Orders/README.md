@@ -5,14 +5,14 @@
 ## 当前行为
 
 - 开始游戏后，窗口上沿的两张纸条分别显示订单1、订单2；夹子与悬挂位置固定。
-- 两张订单各自从豆浆、煎饼、包子、烧卖和黑米粥中抽取 1–2 份，共 18 种可装盘组合。煎饼和黑米粥每单各至多一份，豆浆、包子和烧卖可点两份。
-- 每张订单保存固定位置、全局流水号和五种餐品的数量。纸条只显示实际点到的餐品。数量只在生成新单时随机。
+- 两张订单各自从豆浆、煎饼、包子、烧卖、黑米粥、皮蛋瘦肉粥和油条中抽取 1–2 份，共 29 种可装盘组合。煎饼、黑米粥、皮蛋瘦肉粥和油条每单各至多一份，豆浆、包子和烧卖可点两份。煎饼与油条都需要大格，因此不会出现在同一张订单上；两种粥共用圆圈，也不会同时出现。
+- 每张订单保存固定位置、全局流水号和七种餐品的数量。纸条只显示实际点到的餐品。数量只在生成新单时随机。
 - 独立随机允许出现相同结果；不会为了与另一张或上一张不同而强制重抽。
 - 新纸条完全显现后从 `01:00` 开始倒计时。两张纸条各有简笔画闹钟和大号分秒数字，平时轻微缩放。最后 5 秒闹钟线条变红，连同数字快速摇晃。归零后显示 `00:00` 并随超时纸条烧毁。
-- 正确交付后自动入账，旧纸条化为小金币。错误提交和超时取消都会播放旧纸条烧毁效果，结算金额为 0。当前 `AAA` 没有顾客生成器，纸条过渡结束后自动补单。有关卡绑定顾客生成器时，可使用顾客驱动模式。
-- 提交时只清空对应餐盘。可补货的包装和粥碗移除旧件；需要复用的杯、包装、碗会清空，误放的工具会移到旁边的台面。手里仍握着的物件由玩家控制。
+- 正确交付后自动入账，旧纸条化为小金币。错误提交和超时取消都会播放旧纸条烧毁效果，结算金额为 0。当前 `AAA` 绑定了顾客生成器，新订单由下一位顾客触发。
+- 提交时只清空对应餐盘。已上盘的油条连防油纸移除，可补货的包装和粥碗移除旧件；需要复用的杯、包装、碗会清空，误放的工具会移到旁边的台面。手里仍握着的物件由玩家控制。
 - 正确提交后会短暂保留已交付回执，让顾客识别取餐结果。系统确认盘面为空后自动释放盘位并更新取餐完成数。
-- 结算按份计价。默认测试价为豆浆 3 元、煎饼 8 元、包子 3 元、烧卖 3 元、黑米粥 5 元。单价可在订单管理器蓝图中调整。
+- 结算按份计价。默认测试价为豆浆 3 元、煎饼 8 元、包子 3 元、烧卖 3 元、黑米粥和皮蛋瘦肉粥共用 5 元单价、油条 3 元。单价可在订单管理器蓝图中调整。
 
 例：订单 1 的流水号 #1 无论交对或交错，提交后都会清空一号盘，并换成流水号 #3。订单 2 仍是 #2，营业额仅在交对时增加。
 
@@ -57,7 +57,7 @@
 
 关卡只有一个订单管理器。其 `Ticket1Actor`、`Ticket2Actor` 分别绑定 `OrderTicket_1`、`OrderTicket_2`。BeginPlay通过 `ResolveTicketDisplays` 获取显示组件、纸背与各自材质。不要把实例化动态材质共享给另一张纸条。
 
-每张订单的数量字段采用 `Order{1或2}{餐品}Count`，餐品包括 `SoyMilk`、`Pancake`、`Bun`、`Shaomai` 和 `Congee`，类型均为 Integer64。
+每张订单的数量字段采用 `Order{1或2}{餐品}Count`，餐品包括 `SoyMilk`、`Pancake`、`Bun`、`Shaomai`、`Congee`、`PreservedEggPorkPorridge` 和 `Youtiao`，类型均为 Integer64。
 
 待取餐字段：`PendingPickupOrder1Id`、`PendingPickupOrder2Id` 保存已提交的旧流水号；`bOrder1PendingPickup`、`bOrder2PendingPickup` 表示该盘仍有待取餐品。它们独立于正在显示的新订单。
 
@@ -69,13 +69,13 @@
 
 ## 餐盘与顾客接口
 
-`AAA` 的 `BP_OrderManager` 启用 `bUsePhysicalServingTrays`，在 `ServingTray1`、`ServingTray2` 中指定两个 `BP_ServingTray` 实例。交互入口为 `SubmitServingTray1()` 和 `SubmitServingTray2()`。扫描支持已吸附到餐盘的物件，未吸附的物件由 `BP_ServingTray.IsItemPlaced` 检查是否放稳。煎饼纸套、包子袋和烧卖盒按 `CurrentCount` 计数，黑米粥按满碗数计数，豆浆按杯计数并校验液位。
+`AAA` 的 `BP_OrderManager` 启用 `bUsePhysicalServingTrays`，在 `ServingTray1`、`ServingTray2` 中指定两个 `BP_ServingTray` 实例。交互入口为 `SubmitServingTray1()` 和 `SubmitServingTray2()`。扫描支持已吸附到餐盘的物件，未吸附的物件由 `BP_ServingTray.IsItemPlaced` 检查是否放稳。煎饼纸套、包子袋和烧卖盒按 `CurrentCount` 计数，两种粥按满碗数计数，豆浆按杯计数并校验液位，熟油条读取 `BP_YoutiaoServing.CurrentCount` 的实际根数。
 
 提交入口在验单结束后调用 `ClearSubmittedTray`。正确交付保留短暂的取餐窗口，之后约每 0.25 秒检查一次盘面，管理器用已提交订单的流水号自动确认清盘。
 
 混合菜品交付：
 
-`TryDeliverBreakfastTray` 接收订单流水号、盘号、五种餐品数量、最低豆浆液位、溢出状态和握持状态。
+`TryDeliverMenuTray` 接收订单流水号、盘号、七种餐品数量、最低豆浆液位、溢出状态和握持状态。
 
 - 流水号、盘号和数量均为 Integer64。盘号 1 对应订单 1，盘号 2 对应订单 2。
 - 数量必须分别匹配纸条，盘位必须空闲，纸条不能正在更换。调用方还需先拒绝其他餐品。
@@ -88,7 +88,7 @@
 
 `TryDeliverOrder(OrderId, TrayId, ProductId, ItemCount, FillRatio, bOverflow, bHeld)`
 
-该接口保留豆浆、煎饼单品调用。旧的 `TryDeliverTrayContents` 保留豆浆和煎饼的混合提交。包含包子、烧卖或黑米粥的订单使用 `TryDeliverBreakfastTray`。
+该接口保留豆浆、煎饼单品调用。旧的 `TryDeliverTrayContents` 和 `TryDeliverBreakfastTray` 保留原参数，分别适用于原有两种餐品和主线不含油条的六种餐品。七种餐品使用 `TryDeliverMenuTray`。
 
 取餐：
 
@@ -101,13 +101,14 @@
 ## 验证与维护
 
 - 订单蓝图编译0错误、0警告。
-- `Scripts/Orders/test_breakfast_orders.py` 覆盖两张订单各 18 种组合，以及数量、液位、握持状态、结算和重复提交检查。
+- `Scripts/Orders/test_breakfast_orders.py` 覆盖两张订单各 29 种组合，以及数量、液位、握持状态、油条结算和重复提交检查。
 - 在 `AAA` 实测纸条从 `01:00` 开始计时，按时出餐产生金币，另一张到60秒触发燃烧。两种情况下，新纸条显现后均重新开始60秒计时。
 - 关卡实测完整动画阶段1→2→3→0；空档时旧Widget已清空且显示组件隐藏，新Widget与旧对象不同；另一张的流水号、数量和Widget保持不变。
 - 两张纸条使用独立的倒计时和换单流程。已交付餐品仍用原流水号办理取餐。
 - `Scripts/Orders/author_paper_orders.py`与`author_ticket_effects.py`生成普通蓝图；`test_submit_orders.py`运行隔离检查；旧`test_paper_orders.py`转到新版检查。
 - `playtest_ticket_animation.py`、`playtest_simultaneous_tickets.py`在编辑器Python中检查PIE中的真实计时器与Widget生命周期；报告位于 `Saved/Tests/Orders`。
 - `author_serving_trays.py` 生成餐盘检测蓝图，`setup_serving_trays.py` 在编辑器中设置 `AAA` 引用和测试餐品。重建订单蓝图时，在耐心系统脚本之后运行餐盘脚本。`playtest_serving_trays.py` 在编辑器中检查真实盘内物品、收款及清盘流程。
+- `author_vr_trigger.py` 将左右手的 Enhanced Input 扳机采样与主线的 `BP_XRPawn.GetToolTriggerValue` 合并，保留 Oculus、PICO、Valve Index、Vive 和 Mixed Reality 的直接输入备用路径；夹子、勺子、备料盘和出餐铃铛继续按对应手读取。重建相关蓝图的扳机读取逻辑后可重新运行，建议在空关卡中编译。
 - `create_order_clock_widgets.py` 在编辑器内排版闹钟。重建外观后运行 `author_order_clock.py`，再保存 `WBP_OrderTicket` 和 `BP_OrderManager`。`playtest_order_clock.py` 检查常态呼吸、最后 5 秒警示和超时换单重置。
 - 普通运行只依赖已保存资源。建模、材质生成脚本用于维护，日常手工摆放无需重跑，运行脚本前停止播放。
 - 修改前备份：`C:/Users/Y/.codex/tools/unreal-mcp/backups/submit-dissolve-20261212-220050`。
