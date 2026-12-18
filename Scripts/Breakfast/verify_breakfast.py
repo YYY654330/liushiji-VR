@@ -760,7 +760,7 @@ def swing():
 
 
 def stock_count(s, name='Piece'):
-    return sum(vis(c(s, name + str(i))) for i in range(5))
+    return sum(vis(c(s, name + str(i))) for i in range(10 if name in ('Bun', 'Siu') else 6))
 
 
 def transfer(s, src, i, accepted=True):
@@ -793,7 +793,7 @@ def stock_basket(s, l, indices):
     grab(tongs)
     yield 0.2
     for i in indices:
-        index = next(j for j in range(5) if vis(c(fridge, prefix + str(j))))
+        index = next(j for j in range(10) if vis(c(fridge, prefix + str(j))))
         yield from transfer(s, prefix + str(index), i)
     release(tongs)
     yield 0.22
@@ -845,7 +845,7 @@ def check_stock():
     yield from transfer(bao, 'Bun1', 1)
     yield from transfer(mai, 'Siu0', 0)
     yield from transfer(mai, 'Siu1', 1)
-    check('Stock reduced until closing', stock_count(fridge, 'Bun') == stock_count(fridge, 'Siu') == 3)
+    check('Stock reduced until closing', stock_count(fridge, 'Bun') == stock_count(fridge, 'Siu') == 8)
     move(jaws, pos(c(bao, 'Piece0')) + V(0, 0, 2))
     yield 0.22
     mouse(True)
@@ -867,7 +867,7 @@ def check_stock():
     check('Cooking paused', left > 0 and abs(gp(bao, 'SteamLeft') - left) < 0.01)
     yield from close_lid(bao, lid)
     yield from swing()
-    check('Fridge restocked', stock_count(fridge, 'Bun') == stock_count(fridge, 'Siu') == 5)
+    check('Fridge restocked', stock_count(fridge, 'Bun') == stock_count(fridge, 'Siu') == 10)
     yield 3.1
     for s, l, pack, expected in [(bao, lid, bag, 'SM_baozi_shu'), (mai, small, box, 'SM_shaomai')]:
         yield from opened(s, l)
