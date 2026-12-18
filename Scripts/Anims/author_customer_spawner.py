@@ -1,7 +1,8 @@
 """重写 BP_CustomerSpawner 的 EventGraph。
 
-每秒 30% 概率：若 2 个顾客位有空位，就在 SpawnPoint 生成随机角色，
-并把 spawner 的 WaitPoint/ExitPoint/Slot 写给新顾客（cast + setter）。
+每秒 30% 概率：若订单槽有空位（Order1Deadline / Order2Deadline 未激活），
+就在 SpawnPoint 生成随机角色（7 选 1）。
+顾客自己会在 BeginPlay 里读取 spawner 的 WaitPoint/ExitPoint。
 
     python Scripts/Anims/author_customer_spawner.py
 """
@@ -11,8 +12,6 @@ import urllib.request
 BASE = "http://127.0.0.1:8000/mcp"
 CLASSES = ["BP_Customer", "BP_Customer_Ch31", "BP_Customer_Ch42", "BP_Customer_Ch50",
            "BP_Customer_Pete", "BP_Customer_Remy", "BP_Customer_Suzie"]
-TYPE_NAMES = ["BPCustomer", "BPCustomerCh31", "BPCustomerCh42", "BPCustomerCh50",
-              "BPCustomerPete", "BPCustomerRemy", "BPCustomerSuzie"]
 
 
 def _post(payload, sid=None):
@@ -40,31 +39,11 @@ def call(sid, args):
     return json.loads(body)["result"]["content"][0]["text"]
 
 
-def spawn(index, slot):
-    name, type_name = CLASSES[index], TYPE_NAMES[index]
-    setter = "Variables|Default|SetCustomer%d" % slot
-    lines = [
-        f"(bind c{slot} (Utilities|Casting|CastTo{name} :Object (Game|SpawnActorfromClass :Class \"/Game/Liushiji/Customers/{name}.{name}_C\" :SpawnTransform (Math|Transform|MakeTransform :Location (Variables|Default|GetSpawnPoint))))",
-        "        (:then",
-        f"          ({setter} c{slot})",
-        f"          (Class|{type_name}|SetSlot :self c{slot} :Slot {slot})",
-        f"          (Class|{type_name}|SetWaitPoint :self c{slot} :WaitPoint (Variables|Default|GetWaitPoint))",
-        f"          (Class|{type_name}|SetExitPoint :self c{slot} :ExitPoint (Variables|Default|GetExitPoint))",
-        f"          (Class|{type_name}|SetTargetLocation :self c{slot} :TargetLocation (Variables|Default|GetWaitPoint))",
-        f"          (Class|{type_name}|SetStage :self c{slot} :Stage 0)",
-        f"          (Class|{type_name}|SetOrderResult :self c{slot} :OrderResult 0)",
-        f"          (Class|{type_name}|SetOrderSeen :self c{slot} :OrderSeen false)",
-        f"          (Class|{type_name}|SetHasTarget :self c{slot} :HasTarget true)",
-        f"          (Class|{type_name}|SetOrderManager :self c{slot} :OrderManager (Variables|Default|GetOrderManager))))",
-    ]
-    return "\n".join(lines)
-
-
-def case(index, label=None):
-    return '''(:%s (if (== (Variables|Default|GetSlotPick) 0)
-            %s
-            (else
-              %s)))''' % (label if label else index, spawn(index, 1), spawn(index, 2))
+def spawn(index):
+    name = CLASSES[index]
+    return ('(Variables|Default|SetSpawnedCustomer (Game|SpawnActorfromClass :Class '
+            '"/Game/Liushiji/Customers/{0}.{0}_C" :SpawnTransform '
+            '(Math|Transform|MakeTransform :Location (Variables|Default|GetSpawnPoint))))').format(name)
 
 
 CODE = """(event EventBeginPlay
@@ -74,24 +53,37 @@ CODE = """(event EventBeginPlay
 (event EventTick
   (Variables|Default|SetCheckTimer (- (Variables|Default|GetCheckTimer) DeltaSeconds))
   (if (<= (Variables|Default|GetCheckTimer) 0.0)
-    (Variables|Default|SetCheckTimer 1.0)
+    (Variables|Default|SetCheckTimer 1.0))
+  (if (== (Variables|Default|GetCheckTimer) 1.0)
     (if (< (Math|Random|RandomFloat) (Variables|Default|GetSpawnChance))
-      (if (not (Utilities|IsValid (Variables|Default|GetCustomer1)))
-        (Variables|Default|SetSlotPick 0)
+      (if (or (<= (Class|BPOrderManager|GetOrder1Deadline :self (Variables|Default|GetOrderManager)) 0.0) (<= (Class|BPOrderManager|GetOrder2Deadline :self (Variables|Default|GetOrderManager)) 0.0))
+        (if (== (Variables|Default|GetWait1Taken) false)
+          (Variables|Default|SetSlotPick 0)
+          (else
+            (if (== (Variables|Default|GetWait2Taken) false)
+              (Variables|Default|SetSlotPick 1)
+              (else
+                (Variables|Default|SetSlotPick 2)))))
         (else
-          (if (not (Utilities|IsValid (Variables|Default|GetCustomer2)))
-            (Variables|Default|SetSlotPick 1)
-            (else
-              (Variables|Default|SetSlotPick 2)))))
-      (if (< (Variables|Default|GetSlotPick) 2)
-        (switch int (Math|Random|RandomIntegerinRange :Min 0 :Max 6)
-          %s)))))"""
+          (Variables|Default|SetSlotPick 2)))
+      (else
+        (Variables|Default|SetSlotPick 2))))
+  (if (and (== (Variables|Default|GetCheckTimer) 1.0) (< (Variables|Default|GetSlotPick) 2))
+    (if (== (Variables|Default|GetSlotPick) 0)
+      (Variables|Default|SetNextWaitSlot 1)
+      (Variables|Default|SetWait1Taken true)
+      (else
+        (Variables|Default|SetNextWaitSlot 2)
+        (Variables|Default|SetWait2Taken true))))
+  (if (and (== (Variables|Default|GetCheckTimer) 1.0) (< (Variables|Default|GetSlotPick) 2))
+    (switch int (Math|Random|RandomIntegerinRange :Min 0 :Max 6)
+      %s)))"""
 
 
 def main():
     session = open_session()
-    cases = "\n          ".join(case(i) for i in range(6))
-    cases += "\n          " + case(6, "Default")
+    cases = "\n          ".join("(:%d %s)" % (i, spawn(i)) for i in range(6))
+    cases += "\n          (:Default %s)" % spawn(6)
     result = call(session, {"graph": {"refPath": "/Game/Liushiji/Customers/BP_CustomerSpawner.BP_CustomerSpawner:EventGraph"},
                             "code": CODE % cases})
     print(result[:400])
