@@ -1,0 +1,16 @@
+{
+    "FileVersion": 3,
+    "FriendlyName": "LiuShiJI Liquid",
+    "Description": "Real-time cup liquid and spill rendering.",
+    "Category": "Gameplay",
+    "Modules": [
+        {
+            "Name": "LiuShiJILiquid",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        { "Name": "ProceduralMeshComponent", "Enabled": true }
+    ]
+}

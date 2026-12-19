@@ -42,6 +42,10 @@
 			"TargetAllowList": [
 				"Editor"
 			]
+		},
+		{
+			"Name": "LiuShiJILiquid",
+			"Enabled": true
 		}
 	],
 	"TargetPlatforms": [
