@@ -76,7 +76,7 @@ def prepare():
                 ops.append(desc)
         for name,typ in [(f"Ticket{n}Backing","/Script/Engine.StaticMeshComponent"),(f"Ticket{n}Material","/Script/Engine.MaterialInstanceDynamic"),(f"Ticket{n}ParticleActor","/Script/Engine.Actor")]:
             if name not in existing:ops.append({"op":"variable","name":name,"type":"object","type_object":typ,"value":"None"})
-    for name,typ,value in [("bTicketAnimationsEnabled","bool","true"),("TicketDissolveDuration","real","0.65"),("TicketGapDuration","real","0.12"),("TicketRevealDuration","real","0.25"),("OrderPatienceSeconds","real","60")]:
+    for name,typ,value in [("bTicketAnimationsEnabled","bool","true"),("TicketDissolveDuration","real","0.65"),("TicketGapDuration","real","0.12"),("TicketRevealDuration","real","0.25"),("OrderPatienceSeconds","real","240")]:
         if name not in existing:
             desc={"op":"variable","name":name,"type":typ,"value":value}
             if typ=="real":desc["subcategory"]="double"

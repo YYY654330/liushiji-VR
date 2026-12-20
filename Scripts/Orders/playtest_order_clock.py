@@ -62,7 +62,7 @@ def tick(delta):
         now = unreal.SystemLibrary.get_game_time_in_seconds(world)
         left, right = clock(1), clock(2)
         if "start" not in report:
-            assert left["text"] == right["text"] == "01:00", (left, right)
+            assert left["text"] == right["text"] == "04:00", (left, right)
             assert left["mode"] == right["mode"] == 1
             report["start"] = [left, right]
         if .25 < now < 2:
@@ -72,7 +72,9 @@ def tick(delta):
         if now > 4 and not armed_second:
             assert max(breathing) - min(breathing) > .05, breathing
             report["breathing_scale_range"] = [min(breathing), max(breathing)]
+            manager.set_editor_property("Order1Deadline", now + 56)
             manager.call_method("ArmOrderPatience2")
+            manager.set_editor_property("Order2Deadline", now + 60)
             unreal.GameplayStatics.set_global_time_dilation(world, 10)
             armed_second = True
         if now > 54 and not slowed:
@@ -90,7 +92,7 @@ def tick(delta):
             report.setdefault("order1_expired", left)
         if (manager.get_editor_property("CurrentOrderId") != 1
                 and manager.get_editor_property("Ticket1Phase") == 0
-                and left["text"] == "01:00"):
+                and left["text"] == "04:00"):
             assert left["mode"] == 1 and left["red"] < .05
             assert left["ticket"] != report["start"][0]["ticket"]
             assert right["mode"] == 2 and manager.get_editor_property("RightOrderId") == 2

@@ -72,7 +72,7 @@ rounded("ClockMinuteHand", 66, 58, 10, 31, 5, ink, layer=3)
 rounded("ClockHourHand", 68, 83, 27, 10, 5, ink, layer=3, angle=26)
 
 digits = widget(unreal.TextBlock, "ClockDigits")
-digits.set_text(unreal.Text("01:00"))
+digits.set_text(unreal.Text("04:00"))
 digits.set_editor_property("justification", unreal.TextJustify.CENTER)
 digits.set_color_and_opacity(unreal.SlateColor(specified_color=unreal.LinearColor(*ink, 1)))
 font = digits.get_editor_property("font")

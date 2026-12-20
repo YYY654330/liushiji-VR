@@ -1,5 +1,5 @@
 """UE editor PIE checks for AAA. Run from the Cmd box with py "path/to/verify_breakfast.py".
-Choose tools, stock, combo (default), buns, box or cycles. Results and screenshots go to Saved/BreakfastChecks.
+Choose tools, stock, combo (default), buns, box, cycles or steam_progress. Results and screenshots go to Saved/BreakfastChecks.
 """
 import builtins
 import math
@@ -16,7 +16,7 @@ worlds = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
 level = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
 V = ue.Vector
 scenario = sys.argv[1] if len(sys.argv) > 1 else 'combo'
-assert scenario in ('tools', 'stock', 'combo', 'buns', 'box', 'cycles'), 'Expected tools, stock, combo, buns, box or cycles'
+assert scenario in ('tools', 'stock', 'combo', 'buns', 'box', 'cycles', 'steam_progress'), 'Expected tools, stock, combo, buns, box, cycles or steam_progress'
 report = root / (scenario + '.txt')
 assert not worlds.get_game_world()
 assert worlds.get_editor_world().get_path_name() == '/Game/Wu/AAA.AAA'
@@ -936,13 +936,70 @@ def check_tools():
     yield from check_porridge()
 
 
+def check_steam_progress():
+    manager = actors('OrderManager')[0]
+    check('Four-minute orders and fifteen-minute business', gp(manager, 'OrderPatienceSeconds') == 240
+          and gp(manager, 'BusinessDurationSeconds') == 900 and abs(gp(manager, 'BusinessDeadline') - 900) < 1)
+    manager.call_method('RefillLeftOrder', ())
+    manager.call_method('RefillRightOrder', ())
+    yield 0.6
+    for n in (1, 2):
+        left = gp(manager, f'Order{n}Deadline') - clock()
+        check(f'Order {n} deadline is four minutes', 238 <= left <= 241, left)
+
+    def sample(s):
+        display = c(s, 'SteamProgressDisplay')
+        widget = display.get_user_widget_object()
+        return vis(display), gp(gp(widget, 'SteamBar'), 'percent'), str(gp(widget, 'SteamStatus').get_text())
+
+    if not gp(fridge, 'IsOpen'):
+        yield from swing()
+    for s, l, raw in ((bao, lid, 'Bun0'), (mai, small, 'Siu0')):
+        kind = 'baozi' if s == bao else 'shaomai'
+        check(kind + ' empty display hidden', not sample(s)[0], sample(s))
+        yield from opened(s, l)
+        grab(tongs)
+        yield 0.24
+        yield from transfer(s, raw, 0)
+        release(tongs)
+        yield 0.2
+        check(kind + ' raw batch starts paused', sample(s)[0] and sample(s)[1] < .02 and '暂停' in sample(s)[2], sample(s))
+        yield from close_lid(s, l)
+        yield 0.5
+        visible, before, label = sample(s)
+        check(kind + ' live cooking bar', visible and 0 < before < 1 and '蒸制' in label, sample(s))
+        focus(loc(s) + V(0, 0, 22), V(9, 76, 42), 60)
+        yield 0.12
+        shot(kind + '_steam_progress')
+        yield from opened(s, l)
+        paused = sample(s)[1]
+        yield 0.35
+        check(kind + ' opening pauses progress', paused >= before and abs(sample(s)[1] - paused) < .001
+              and '暂停' in sample(s)[2], sample(s))
+        yield from close_lid(s, l)
+        yield gp(s, 'SteamSeconds')
+        check(kind + ' completes and shows full bar', sample(s)[0] and sample(s)[1] == 1
+              and '蒸熟' in sample(s)[2] and not gp(s, 'PendingRaw'), sample(s))
+        yield from opened(s, l)
+        grab(tongs)
+        yield 0.2
+        yield from pinch(s, 0)
+        yield 0.2
+        check(kind + ' removing last cooked piece hides bar', not sample(s)[0], sample(s))
+        yield from deposit(packages()[0 if s == bao else 1])
+        release(tongs)
+        yield 0.2
+
+
 def run():
     log('Scenario', scenario)
     if scenario in ('buns', 'combo', 'cycles'):
         yield from stock_basket(bao, lid, range(2 if scenario == 'combo' else 5))
     if scenario in ('box', 'cycles'):
         yield from stock_basket(mai, small, range(5))
-    if scenario == 'tools':
+    if scenario == 'steam_progress':
+        yield from check_steam_progress()
+    elif scenario == 'tools':
         yield from check_tools()
     elif scenario == 'stock':
         yield from check_stock()

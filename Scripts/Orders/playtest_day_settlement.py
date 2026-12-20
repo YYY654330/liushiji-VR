@@ -45,8 +45,8 @@ def run(world):
     # Each playtest uses its own fresh slot. Never write the real player history.
     manager.set_editor_property("BusinessSaveSlot", slot)
     manager.call_method("ReadBusinessHistory", ())
-    check("business starts with the five-minute deadline", value("bBusinessStarted") and
-          abs(value("BusinessDeadline") - 300) < 1, value("BusinessDeadline"))
+    check("business starts with the fifteen-minute deadline", value("bBusinessStarted") and
+          abs(value("BusinessDeadline") - 900) < 1, value("BusinessDeadline"))
     check("current round has a unique saved identifier", bool(value("BusinessRoundId")))
     spawner = next((a for a in actors if a.get_class().get_name() == "BP_CustomerSpawner_C"), None)
     if spawner:

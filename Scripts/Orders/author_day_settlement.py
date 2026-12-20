@@ -80,7 +80,7 @@ def prepare():
     declare(WIDGET, [], {"RefreshSettlement": inputs})
     declare(BP, [
         *[variable(n, "int64", 0) for n in ("SuccessfulDeliveries", "TimedOutOrders", "UnfinishedOrders", "CumulativeRevenue")],
-        variable("BusinessDurationSeconds", "real", 300, subcategory="double"),
+        variable("BusinessDurationSeconds", "real", 900, subcategory="double"),
         variable("BusinessDeadline", "real", 0, subcategory="double"),
         variable("BusinessRoundId", "string", ""),
         variable("SettlementStatus", "string", ""),
