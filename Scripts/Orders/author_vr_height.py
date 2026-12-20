@@ -30,6 +30,7 @@ def prepare():
     ops = []
     for name, kind, initial in (
         ("VRStandingEyeHeight", "real", 165), ("VRTrackingHeightOffset", "real", 0),
+        ("VRStandingHeightAdjustment", "real", -8),
         ("VRHeightLastSampleZ", "real", 0), ("VRHeightSampleCount", "int64", 0),
         ("bVRHeightInitialized", "bool", "false"), ("bVRHeightTrackingOriginRequested", "bool", "false"),
     ):
@@ -64,7 +65,8 @@ def apply_height():
                        g.pure("LessEqual_DoubleDouble", A=head_z, B=240))
     floor_tracking = g.both(g.arg("bFloorOrigin"), plausible)
     fallback = g.pure("Subtract_DoubleDouble", A=g.get("VRStandingEyeHeight"), B=head_z)
-    offset = g.pure("SelectFloat", A=0, B=fallback, bPickA=floor_tracking)
+    tracked_offset = g.pure("SelectFloat", A=0, B=fallback, bPickA=floor_tracking)
+    offset = g.pure("Add_DoubleDouble", A=tracked_offset, B=g.get("VRStandingHeightAdjustment"))
     remembered = g.assign(g.name+"::entry", "VRTrackingHeightOffset", offset)
     # Match the existing teleport convention: center the tracked head on the intended floor point.
     horizontal = g.pure("MakeVector", X=Ref(axes, "X"), Y=Ref(axes, "Y"), Z=0)
