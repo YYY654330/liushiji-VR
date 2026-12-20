@@ -246,6 +246,7 @@ def make_pancake(wrap):
     blade = c(sp, 'BladeTip')
     center = pos(c(station, 'CookSurface'))
     carry = c(sp, 'CarriedPancake')
+    radius = gp(station, 'PancakeRadius')
 
     def state():
         return gp(station, 'CookingState')
@@ -266,7 +267,7 @@ def make_pancake(wrap):
     yield 0.24
     for i in range(7):
         ang = (i + 0.5) * math.pi / 4
-        for r in [17, 18.9]:
+        for r in (radius * 0.78, radius * 0.88):
             move(blade, center + V(math.cos(ang) * r, math.sin(ang) * r, 0.35))
             yield 0.12
     check('Heat', state() == 2, state())
@@ -284,8 +285,10 @@ def make_pancake(wrap):
         shot('spatula_sauce')
         yield 0.3
         check('No painting in air', gp(station, 'SauceCoverage') == 0)
-    for n, y in enumerate([0, 6, 12, -6, -12, -17, 17]):
-        for x in [-16, 16] if n % 2 == 0 else [16, -16]:
+    for n, row in enumerate((0.0, 0.28, 0.55, -0.28, -0.55, -0.78, 0.78)):
+        y = row * radius
+        edge = 0.9 * math.sqrt(radius ** 2 - y ** 2)
+        for x in (-edge, 0.0, edge) if n % 2 == 0 else (edge, 0.0, -edge):
             if state() != 4:
                 break
             move(blade, center + V(x, y, 0.03))
