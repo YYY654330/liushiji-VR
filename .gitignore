@@ -7,3 +7,11 @@
 *.sln
 /Plugins/*/Binaries/
 /Plugins/*/Intermediate/
+
+# Required precompiled liquid module for Windows editor users.
+!/Plugins/LiuShiJILiquid/Binaries/
+/Plugins/LiuShiJILiquid/Binaries/*
+!/Plugins/LiuShiJILiquid/Binaries/Win64/
+/Plugins/LiuShiJILiquid/Binaries/Win64/*
+!/Plugins/LiuShiJILiquid/Binaries/Win64/UnrealEditor-LiuShiJILiquid.dll
+!/Plugins/LiuShiJILiquid/Binaries/Win64/UnrealEditor.modules
