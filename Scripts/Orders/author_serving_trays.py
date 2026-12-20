@@ -364,14 +364,9 @@ def reject_submitted_order(n):
     active = g.enum_is(g.get(lane["state"]), "NewEnumerator2")
     idle = g.pure("EqualEqual_Int64Int64", A=g.get(f"Ticket{n}Phase"), B=0)
     reject, _ = g.branch(g.both(same_order, g.both(active, idle)), g.name+"::entry")
-    # The customer and paper effects share the unsuccessful completion flag.
-    rejected = g.assign(reject, f"bTicket{n}RejectedSubmission", True)
-    failed = g.assign(rejected, f"bTicket{n}TimedOut", True)
-    outgoing = g.assign(failed, lane["state"], "NewEnumerator3")
-    message = g.concat(g.get("LastMessage"), " 本单已取消，正在换单。")
-    report = g.report(message, outgoing)
-    swap = g.call(f"StartTicketSwap{n}")
-    g.chain(report, swap)
+    # Leave the active order, deadline and food intact so the player can correct it.
+    message = g.concat(g.get("LastMessage"), " 请调整餐品后重新按铃。")
+    g.report(message, reject)
     g.commit()
 
 
@@ -382,7 +377,7 @@ def submit_tray(n):
     pickup = g.call(f"ConfirmEmptyTray{n}", ReportBlocked=False)
     g.chain(ready, pickup)
     available, pending = g.branch(g.inverse(g.get(f"bOrder{n}PendingPickup")), pickup)
-    wait = g.report(f"{n}号盘正在结算取餐，请稍候。", pending)
+    g.report(f"{n}号盘正在结算取餐，请稍候。", pending)
     order = lane_fields("Left" if n == 1 else "Right")["order"]
     captured = g.assign(available, f"Tray{n}SubmittedOrderId", g.get(order))
     scan = g.call("ScanServingTray", Tray=tray)
@@ -407,8 +402,7 @@ def submit_tray(n):
     after_customer_tick = g.assign(paid, f"Tray{n}PickupReadyTime", g.pure("Add_DoubleDouble", A=now, B=.45))
     offset = "67, -22, 4" if n == 1 else "-67, -22, 4"
     cleared = g.call("ClearSubmittedTray", Tray=tray, RecoveryOffset=offset)
-    for previous in (after_customer_tick, fail_order, wait):
-        g.chain(previous, cleared)
+    g.chain(after_customer_tick, cleared)
     g.commit()
 
 

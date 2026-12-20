@@ -14,10 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import graph_tools as b
 from graph_tools import Graph, Ref, request, STR
 
-PRICES = {"SoyMilk": 3, "Pancake": 8, "Bun": 3, "Shaomai": 3, "Congee": 5, "PreservedEggPorkPorridge": 5, "Youtiao": 3}
+PRICES = {"SoyMilk": 3, "Pancake": 8, "Bun": 4, "Shaomai": 6, "Congee": 5, "PreservedEggPorkPorridge": 7, "Youtiao": 3}
 
 def price_field(product):
-    return "CongeePrice" if product == "PreservedEggPorkPorridge" else product + "Price"
+    return product + "Price"
 
 
 def snapshot():
@@ -45,10 +45,10 @@ def prepare():
     operations = []
     for product, value in PRICES.items():
         name = price_field(product)
-        if product == "PreservedEggPorkPorridge":
-            continue
         if name not in have:
             operations.append({"op": "variable", "name": name, "type": "int64", "value": str(value)})
+        else:
+            operations.append({"op": "default", "name": name, "value": str(value)})
     if "DishMenu" not in have:
         operations.append({"op": "variable", "name": "DishMenu", "type": "object",
                            "type_object": "/Script/Engine.DataTable", "value": "None"})
