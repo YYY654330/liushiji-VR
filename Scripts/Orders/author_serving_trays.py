@@ -196,11 +196,18 @@ def scan_item():
     bowl_cast = g.add("cast", **{"class": BOWL})
     g.put(bowl_cast, "Object", actor)
     g.chain(unchecked, bowl_cast)
-    volume = g.get_from(Ref(bowl_cast, "AsBP Congee Bowl"), BOWL, "VolumeMl")
-    full, partial = g.branch(g.pure("GreaterEqual_DoubleDouble", A=volume, B=300), bowl_cast)
-    preserved, black = g.branch(g.pure("ActorHasTag", ACTOR, self=actor, Tag="PreservedEggPorkPorridge"), full)
+    bowl = Ref(bowl_cast, "AsBP Congee Bowl")
+    # RefreshSoup determines Full for both the green ring and bowl placement.
+    # The ladle can finish just below 300 mL due to floating-point transfer.
+    full, partial = g.branch(g.get_from(bowl, BOWL, "Full"), bowl_cast)
+    food_type = g.get_from(bowl, BOWL, "FoodType")
+    preserved, other_bowl = g.branch(g.pure("EqualEqual_NameName", A=food_type,
+                                          B="Food.PreservedEggPorkPorridge"), full)
+    black, unknown_bowl = g.branch(g.pure("EqualEqual_NameName", A=food_type,
+                                        B="Food.BlackRicePorridge"), other_bowl)
     g.increment(preserved, "ScannedPreservedEggPorkPorridge")
     g.increment(black, "ScannedCongee")
+    g.assign(unknown_bowl, "bScannedUnknown", True)
     g.assign(partial, "bScannedUnsettled", True)
 
     fried_cast = g.add("cast", **{"class": YOUTIAO})

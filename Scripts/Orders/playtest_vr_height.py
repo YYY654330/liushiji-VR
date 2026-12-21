@@ -51,22 +51,22 @@ def run(w):
                 abs(camera.get_world_location().x-ground.x)<.1 and
                 abs(camera.get_world_location().y-ground.y)<.1), values
 
-    ok, observed = simulate(V(0,0,162),True,-8,154)
+    ok, observed = simulate(V(0,0,162),True,-3,159)
     check("correct floor origin applies the standing height adjustment to head and hands",ok,observed)
     camera.set_relative_location(V(0,0,100), False, True)
     check("crouching after calibration still changes eye height naturally",
-          abs(camera.get_world_location().z-92)<.1)
-    ok, observed = simulate(V(18,-12,150),True,-8,142)
+          abs(camera.get_world_location().z-97)<.1)
+    ok, observed = simulate(V(18,-12,150),True,-3,147)
     check("stage origin with horizontal tracking offset centers the actual spawn",ok,observed)
-    ok, observed = simulate(V(0,0,0),False,157,157)
+    ok, observed = simulate(V(0,0,0),False,162,162)
     check("eye-level runtime fallback restores sensible eye and controller height",ok,observed)
-    ok, observed = simulate(V(0,0,42),True,115,157)
+    ok, observed = simulate(V(0,0,42),True,120,162)
     check("implausibly low floor pose receives a one-time correction",ok,observed)
-    ok, observed = simulate(V(0,0,125),True,-8,117)
+    ok, observed = simulate(V(0,0,125),True,-3,122)
     check("shorter standing height receives the same adjustment",ok,observed)
 
     # Exercise the actual projectile trace and actual teleport function, not a copied formula.
-    ok, observed = simulate(V(0,0,0),False,157,157)
+    ok, observed = simulate(V(0,0,0),False,162,162)
     check("local fallback ready for teleport",ok,observed)
     for name, point in (("出餐柜台前",V(156,126.5,0)), ("豆浆机前",V(277,-192,0))):
         # Kitchen art updates can obstruct the former fixed test point.
@@ -84,7 +84,7 @@ def run(w):
         pawn.call_method("EndTeleportTrace", ())
         pawn.call_method("TryTeleport", ())
         check(name+" teleport preserves the calibrated height and controller relation",
-              abs(pawn.get_actor_location().z - destination.z - 157)<.1 and
+              abs(pawn.get_actor_location().z - destination.z - 162)<.1 and
               abs(camera.get_world_location().z - pawn.get_actor_location().z)<.1 and
               abs(camera.get_world_location().z-hand.get_world_location().z-55)<.1,
               {"pawn":xyz(pawn.get_actor_location()),"camera":xyz(camera.get_world_location()),

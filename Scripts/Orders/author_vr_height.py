@@ -30,7 +30,7 @@ def prepare():
     ops = []
     for name, kind, initial in (
         ("VRStandingEyeHeight", "real", 165), ("VRTrackingHeightOffset", "real", 0),
-        ("VRStandingHeightAdjustment", "real", -8),
+        ("VRStandingHeightAdjustment", "real", -3),
         ("VRHeightLastSampleZ", "real", 0), ("VRHeightSampleCount", "int64", 0),
         ("bVRHeightInitialized", "bool", "false"), ("bVRHeightTrackingOriginRequested", "bool", "false"),
     ):

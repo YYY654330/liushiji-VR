@@ -8,6 +8,18 @@ from author_serving_trays import editor
 PRODUCTS = tuple(product for product, _ in MENU)
 
 
+def menu_combinations():
+    for first, product in enumerate(PRODUCTS):
+        yield {product: 1}
+        for second in range(first, len(PRODUCTS)):
+            other = PRODUCTS[second]
+            if product == other and product in SINGLE_UNIT_PRODUCTS:
+                continue
+            if any(product in group and other in group for group in (LARGE_SLOT_PRODUCTS, PORRIDGE_PRODUCTS)):
+                continue
+            yield {product: 2} if product == other else {product: 1, other: 1}
+
+
 def step(function, setup=None, args=None, expect=None):
     entry = {"function": function}
     for key, values in (("set", setup), ("args", args), ("expect", expect)):
@@ -43,10 +55,7 @@ def verify_delivery(side):
     lane = lane_fields(side)
     slot = lane["num"]
     steps = []
-    cases = [{"Bun": 2}, {"Shaomai": 1, "Congee": 1}, {"Pancake": 1, "SoyMilk": 1},
-             {"Youtiao": 1}, {"Youtiao": 1, "SoyMilk": 1},
-             {"PreservedEggPorkPorridge": 1}, {"Youtiao": 1, "PreservedEggPorkPorridge": 1}]
-    for menu in cases:
+    for menu in menu_combinations():
         setup = {
             lane["state"]: "NewEnumerator2", lane["order"]: 42, lane["tray"]: slot,
             lane["paid"]: "False", lane["locked"]: "False", "Revenue": 0,
